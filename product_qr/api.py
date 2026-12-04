@@ -46,10 +46,24 @@ def find_serial(qr_value):
 	doc = frappe.get_doc(DOCTYPE, name)
 	doc.check_permission("read")
 	return {
+		"name": doc.name,
 		"serial_no": doc.serial_no,
 		"item_code": doc.item_code,
 		"batch_no": doc.batch_no,
 		"qr_value": doc.qr_payload,
+		"label_type": doc.label_type or "Unit",
+		"status": doc.status or "Active",
+		"uom": doc.uom,
+		"conversion_factor": doc.conversion_factor,
+		"child_uom": doc.child_uom,
+		"child_qty": doc.child_qty,
+		"child_conversion_factor": doc.child_conversion_factor,
+		"issued_child_qty": doc.issued_child_qty,
+		"remaining_child_qty": doc.remaining_child_qty,
+		"parent_serial": doc.parent_serial,
+		"child_number": doc.child_number,
+		"receipt_date": str(doc.receipt_date) if doc.receipt_date else None,
+		"expiry_date": str(doc.expiry_date) if doc.expiry_date else None,
 	}
 
 

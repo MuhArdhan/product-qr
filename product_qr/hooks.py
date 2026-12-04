@@ -40,7 +40,7 @@ override_whitelisted_methods = {
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/product_qr/css/product_qr.css"
-# app_include_js = "/assets/product_qr/js/product_qr.js"
+app_include_js = "/assets/product_qr/js/pr_label_printer.js?v=20261204-3"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/product_qr/css/product_qr.css"
@@ -57,7 +57,9 @@ override_whitelisted_methods = {
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"Purchase Receipt": "public/js/purchase_receipt.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}

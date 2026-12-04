@@ -8,7 +8,31 @@
   "item_code",
   "batch_no",
   "serial_no",
-  "qr_payload"
+  "qr_payload",
+  "column_break_packaging",
+  "label_type",
+  "status",
+  "uom",
+  "conversion_factor",
+  "mother_section",
+  "child_uom",
+  "child_qty",
+  "child_conversion_factor",
+  "column_break_mother",
+  "issued_child_qty",
+  "remaining_child_qty",
+  "opened_by",
+  "opened_at",
+  "parent_section",
+  "parent_serial",
+  "child_number",
+  "source_section",
+  "reference_doctype",
+  "reference_name",
+  "reference_row",
+  "column_break_dates",
+  "receipt_date",
+  "expiry_date"
  ],
  "fields": [
   {
@@ -42,11 +66,176 @@
    "length": 500,
    "read_only": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "column_break_packaging",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Unit",
+   "fieldname": "label_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Label Type",
+   "options": "Unit\nMother",
+   "reqd": 1
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Active\nSealed\nPartial\nEmpty",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Label UOM",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "conversion_factor",
+   "fieldtype": "Float",
+   "label": "Stock Qty per Label",
+   "precision": "6"
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "mother_section",
+   "fieldtype": "Section Break",
+   "label": "Mother Packaging"
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "child_uom",
+   "fieldtype": "Link",
+   "label": "Child UOM",
+   "options": "UOM"
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "child_qty",
+   "fieldtype": "Int",
+   "label": "Child Capacity"
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "child_conversion_factor",
+   "fieldtype": "Float",
+   "label": "Stock Qty per Child",
+   "precision": "6"
+  },
+  {
+   "fieldname": "column_break_mother",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "issued_child_qty",
+   "fieldtype": "Int",
+   "label": "Issued Child Qty",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "remaining_child_qty",
+   "fieldtype": "Int",
+   "label": "Remaining Child Qty",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "opened_by",
+   "fieldtype": "Link",
+   "label": "First Opened By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.label_type=='Mother'",
+   "fieldname": "opened_at",
+   "fieldtype": "Datetime",
+   "label": "First Opened At",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.parent_serial",
+   "fieldname": "parent_section",
+   "fieldtype": "Section Break",
+   "label": "Mother Reference"
+  },
+  {
+   "depends_on": "eval:doc.parent_serial",
+   "fieldname": "parent_serial",
+   "fieldtype": "Link",
+   "label": "Mother Label",
+   "options": "Product QR Serial",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "depends_on": "eval:doc.parent_serial",
+   "fieldname": "child_number",
+   "fieldtype": "Int",
+   "label": "Child Number",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Source & Dates"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference DocType",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "reference_row",
+   "fieldtype": "Data",
+   "label": "Reference Row",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_dates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receipt_date",
+   "fieldtype": "Date",
+   "label": "Receipt Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "label": "Expiry Date",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-10-06 09:08:52.170669",
- "modified_by": "ropierpnext@gmail.com",
+ "modified": "2026-12-04 10:05:00.000000",
+ "modified_by": "Administrator",
  "module": "Product QR",
  "name": "Product QR Serial",
  "naming_rule": "Expression",
