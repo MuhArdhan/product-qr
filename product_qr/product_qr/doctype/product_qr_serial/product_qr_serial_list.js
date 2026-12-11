@@ -1,46 +1,226 @@
 frappe.listview_settings["Product QR Serial"] = {
+	add_fields: ["label_type", "status", "uom", "child_uom", "child_qty", "remaining_child_qty"],
+	get_indicator(doc) {
+		if (doc.label_type === "Mother") {
+			if (doc.status === "Sealed") {
+				return [__("Utuh · {0} {1}", [doc.remaining_child_qty, doc.child_uom || ""]), "blue", "status,=,Sealed"];
+			}
+			if (doc.status === "Partial") {
+				return [
+					__("Sisa {0}/{1} {2}", [doc.remaining_child_qty, doc.child_qty, doc.child_uom || ""]),
+					"orange",
+					"status,=,Partial",
+				];
+			}
+			return [__("Mother Habis"), "gray", "status,=,Empty"];
+		}
+		return [doc.uom ? __("Satuan ({0})", [doc.uom]) : __("Satuan"), "green", "status,=,Active"];
+	},
 	onload(listview) {
+		function withPrinter(callback) {
+			const v = "20261211-1";
+			if (window.product_qr_printer && window.product_qr_printer.version === v) {
+				callback(window.product_qr_printer);
+				return;
+			}
+			frappe.require(`/assets/product_qr/js/pr_label_printer.js?v=${v}`, () => {
+				if (window.product_qr_printer) callback(window.product_qr_printer);
+			});
+		}
+
+		if (frappe.model.can_read("Product QR Serial")) {
+			listview.page
+				.add_inner_button(__("Buka Mother Label"), () => {
+					withPrinter((printer) =>
+						printer.openMotherUnpackDialog("", {
+							onUnpacked: () => listview.refresh(),
+						})
+					);
+				})
+				.addClass("btn-primary");
+
+			listview.page.add_inner_button(
+				__("Atur Printer Komputer Ini"),
+				() => withPrinter((printer) => printer.openPrinterSettingsDialog()),
+				__("Pengaturan")
+			);
+			if (frappe.model.can_read("Product QR Settings")) {
+				listview.page.add_inner_button(
+					__("Layout & Ukuran Label"),
+					() => frappe.set_route("Form", "Product QR Settings"),
+					__("Pengaturan")
+				);
+			}
+		}
+
 		if (!frappe.model.can_create("Product QR Serial")) return;
 
-		listview.page.add_inner_button(__("Generate Labels"), () => {
+		listview.page.add_inner_button(__("Buat Mother Label"), () => {
+			let itemUomMap = {};
 			const dialog = new frappe.ui.Dialog({
-				title: __("Generate Product QR Labels"),
+				title: __("Buat Mother Label Manual"),
 				fields: [
-					{ fieldname: "item_code", fieldtype: "Link", options: "Item", label: __("Item"), reqd: 1 },
 					{
-						fieldname: "batch_no", fieldtype: "Link", options: "Batch", label: __("Batch"),
+						fieldname: "item_code",
+						fieldtype: "Link",
+						options: "Item",
+						label: __("Barang (Item)"),
+						reqd: 1,
+						onchange() {
+							const item_code = dialog.get_value("item_code");
+							if (!item_code) return;
+							frappe.call({
+								method: "product_qr.pr_labels.labels.get_item_uom_options",
+								args: { item_code },
+								callback({ message }) {
+									if (!message) return;
+									itemUomMap = {};
+									const uoms = [...(message.available_uoms || [])].sort(
+										(a, b) => Number(b.conversion_factor) - Number(a.conversion_factor)
+									);
+									uoms.forEach((u) => {
+										itemUomMap[u.uom] = Number(u.conversion_factor);
+									});
+									const outer = uoms.length >= 2 && uoms[0].conversion_factor > 1 ? uoms[0] : null;
+									const inner =
+										uoms.find(
+											(u) =>
+												u.uom === message.default_inventory_uom &&
+												(!outer || u.conversion_factor < outer.conversion_factor)
+										) ||
+										uoms.find((u) => !outer || u.conversion_factor < outer.conversion_factor) ||
+										uoms[uoms.length - 1];
+									if (outer && !dialog.get_value("uom")) dialog.set_value("uom", outer.uom);
+									if (inner) {
+										dialog.set_value("child_uom", inner.uom);
+										dialog.set_value("child_conversion_factor", inner.conversion_factor);
+										if (outer && outer.conversion_factor > inner.conversion_factor) {
+											dialog.set_value(
+												"child_qty",
+												Math.max(1, Math.round(outer.conversion_factor / inner.conversion_factor))
+											);
+										}
+									}
+								},
+							});
+						},
+					},
+					{
+						fieldname: "batch_no",
+						fieldtype: "Link",
+						options: "Batch",
+						label: __("Batch (opsional)"),
 						get_query: () => ({ filters: { item: dialog.get_value("item_code") || "" } }),
 					},
-					{ fieldname: "quantity", fieldtype: "Int", label: __("Number of Labels"), default: 1, reqd: 1 },
+					{ fieldtype: "Column Break" },
+					{
+						fieldname: "uom",
+						fieldtype: "Link",
+						options: "UOM",
+						label: __("Satuan Luar (Mother UOM)"),
+						reqd: 1,
+						onchange() {
+							const outer = itemUomMap[dialog.get_value("uom")];
+							const inner = Number(dialog.get_value("child_conversion_factor")) || 1;
+							if (outer && inner && outer >= inner) {
+								dialog.set_value("child_qty", Math.max(1, Math.round(outer / inner)));
+							}
+						},
+					},
+					{
+						fieldname: "child_uom",
+						fieldtype: "Link",
+						options: "UOM",
+						label: __("Satuan Isi (Child UOM)"),
+						reqd: 1,
+						onchange() {
+							const inner = itemUomMap[dialog.get_value("child_uom")];
+							if (inner) {
+								dialog.set_value("child_conversion_factor", inner);
+								const outer = itemUomMap[dialog.get_value("uom")];
+								if (outer && outer >= inner) {
+									dialog.set_value("child_qty", Math.max(1, Math.round(outer / inner)));
+								}
+							}
+						},
+					},
+					{ fieldtype: "Section Break" },
+					{
+						fieldname: "child_qty",
+						fieldtype: "Int",
+						label: __("Jumlah Isi per Mother"),
+						default: 1,
+						reqd: 1,
+					},
+					{
+						fieldname: "label_count",
+						fieldtype: "Int",
+						label: __("Jumlah Label Mother"),
+						default: 1,
+						reqd: 1,
+					},
+					{ fieldtype: "Column Break" },
+					{ fieldname: "expiry_date", fieldtype: "Date", label: __("Tanggal EXP") },
+					{ fieldname: "receipt_date", fieldtype: "Date", label: __("Tanggal Terima"), default: frappe.datetime.get_today() },
+					{
+						fieldname: "advanced_section",
+						fieldtype: "Section Break",
+						label: __("Konversi Lanjutan (otomatis terisi)"),
+						collapsible: 1,
+					},
+					{
+						fieldname: "child_conversion_factor",
+						fieldtype: "Float",
+						label: __("Isi 1 Satuan Anak dalam Stock UOM"),
+						default: 1,
+						reqd: 1,
+					},
 				],
-				primary_action_label: __("Generate and Print"),
+				primary_action_label: __("Buat & Cetak"),
 				primary_action: async (values) => {
-					const print_window = window.open("", "_blank");
-					try {
-						const created = await frappe.call({
-							method: "product_qr.api.create_labels",
-							args: values,
+					const res = await frappe.call({
+						method: "product_qr.pr_labels.labels.create_mother_labels",
+						args: values,
+					});
+					dialog.hide();
+					listview.refresh();
+					withPrinter((printer) => printer.printLabels(res.message));
+				},
+			});
+			dialog.show();
+		});
+
+		listview.page.add_inner_button(__("Buat Label Satuan"), () => {
+			const dialog = new frappe.ui.Dialog({
+				title: __("Buat Label Satuan"),
+				fields: [
+					{ fieldname: "item_code", fieldtype: "Link", options: "Item", label: __("Barang (Item)"), reqd: 1 },
+					{
+						fieldname: "batch_no",
+						fieldtype: "Link",
+						options: "Batch",
+						label: __("Batch (opsional)"),
+						get_query: () => ({ filters: { item: dialog.get_value("item_code") || "" } }),
+					},
+					{ fieldname: "quantity", fieldtype: "Int", label: __("Jumlah Label"), default: 1, reqd: 1 },
+				],
+				primary_action_label: __("Buat & Cetak"),
+				primary_action: async (values) => {
+					const created = await frappe.call({
+						method: "product_qr.api.create_labels",
+						args: values,
+					});
+					const names = created.message;
+					dialog.hide();
+					listview.refresh();
+					frappe.show_alert(__("{0} label berhasil dibuat", [names.length]));
+					withPrinter(async (printer) => {
+						const res = await frappe.call({
+							method: "product_qr.pr_labels.labels.reprint_labels",
+							args: { serial_names: names },
 						});
-						const names = created.message;
-						dialog.hide();
-						listview.refresh();
-						frappe.show_alert(__("{0} product labels created", [names.length]));
-						if (print_window) {
-							const result = await frappe.call({
-								method: "product_qr.api.get_label_html",
-								args: { names },
-							});
-							print_window.onload = () => print_window.print();
-							print_window.document.write(result.message);
-							print_window.document.close();
-							print_window.focus();
-						} else {
-							frappe.msgprint(__("Labels created. Allow pop-ups to print them; each label can also be printed from its record."));
-						}
-					} catch (error) {
-						if (print_window) print_window.close();
-						throw error;
-					}
+						await printer.printLabels(res.message);
+					});
 				},
 			});
 			dialog.show();
