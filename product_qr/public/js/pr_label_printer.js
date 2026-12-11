@@ -1,162 +1,49 @@
-/* Friendly QZ Tray ZPL + Browser Print Fallback + Mother Partial-Unpack UI for Product QR */
+/* Poka-Yoke QZ Tray ZPL + Browser Print Fallback + Mother Partial-Unpack + Local Printer Dialog */
 (function () {
-	const LAYOUT_KEY = "product_qr:wo_label_layout:v1";
+	const WO_LAYOUT_KEY = "product_qr:wo_label_layout:v1";
+	const DESK_PRINTER_KEY = "product_qr:desk_printers:v1";
+
+	const DEFAULT_LAYOUTS = {
+		unit: {
+			width_mm: 50,
+			height_mm: 20,
+			columns: 2,
+			gap_mm: 0,
+			dpi: 203,
+			margin_mm: 0,
+			code_format: "Barcode 1D (Code 128)",
+			qr_size_mm: 16,
+			qr_x_mm: 0,
+			qr_y_mm: 0,
+			text_x_mm: 0,
+			text_y_mm: 0,
+			product_font_pt: 9.22,
+			detail_font_pt: 7.45,
+			footer: "",
+		},
+		mother: {
+			width_mm: 60,
+			height_mm: 40,
+			columns: 1,
+			gap_mm: 0,
+			dpi: 203,
+			margin_mm: 2,
+			qr_size_mm: 22,
+			qr_x_mm: 0,
+			qr_y_mm: 0,
+			text_x_mm: 0,
+			text_y_mm: 0,
+			product_font_pt: 10.5,
+			detail_font_pt: 8,
+			footer: "",
+		},
+	};
+
 	let activeFrame = null;
 	let qzLoading = null;
-	let styleInjected = false;
 
 	function ensureStyles() {
-		if (styleInjected) return;
-		styleInjected = true;
-		const style = document.createElement("style");
-		style.textContent = `
-			.pqr-card {
-				border: 1px solid var(--border-color, #e2e8f0);
-				border-radius: 12px;
-				background: var(--card-bg, #fff);
-				padding: 16px;
-				margin-bottom: 14px;
-			}
-			.pqr-soft {
-				background: var(--subtle-fg, #f8fafc);
-				border: 1px solid var(--border-color, #e2e8f0);
-				border-radius: 10px;
-				padding: 12px 14px;
-			}
-			.pqr-seg {
-				display: inline-flex;
-				background: var(--control-bg, #f1f5f9);
-				border-radius: 10px;
-				padding: 3px;
-				gap: 4px;
-			}
-			.pqr-seg-btn {
-				border: 0;
-				background: transparent;
-				padding: 6px 14px;
-				border-radius: 8px;
-				font-size: 13px;
-				font-weight: 600;
-				color: var(--text-muted, #64748b);
-				cursor: pointer;
-				transition: all 0.15s ease;
-			}
-			.pqr-seg-btn.active {
-				background: var(--card-bg, #fff);
-				color: var(--text-color, #0f172a);
-				box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-			}
-			.pqr-stepper {
-				display: inline-flex;
-				align-items: center;
-				border: 1px solid var(--border-color, #cbd5e1);
-				border-radius: 10px;
-				overflow: hidden;
-				background: var(--card-bg, #fff);
-			}
-			.pqr-stepper button {
-				border: 0;
-				background: var(--control-bg, #f8fafc);
-				width: 34px;
-				height: 36px;
-				font-size: 16px;
-				font-weight: 700;
-				cursor: pointer;
-				color: var(--text-color, #0f172a);
-			}
-			.pqr-stepper button:hover { background: var(--bg-light-gray, #e2e8f0); }
-			.pqr-stepper input {
-				border: 0;
-				width: 58px;
-				height: 36px;
-				text-align: center;
-				font-weight: 700;
-				font-size: 15px;
-				background: transparent;
-				color: var(--text-color, #0f172a);
-				outline: none;
-			}
-			.pqr-stepper input::-webkit-inner-spin-button,
-			.pqr-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-			.pqr-field-label {
-				display: block;
-				font-size: 11px;
-				font-weight: 600;
-				color: var(--text-muted, #64748b);
-				margin-bottom: 4px;
-				text-transform: uppercase;
-				letter-spacing: 0.02em;
-			}
-			.pqr-pill-btn {
-				border: 1px solid var(--border-color, #cbd5e1);
-				background: var(--card-bg, #fff);
-				border-radius: 999px;
-				padding: 5px 12px;
-				font-size: 12px;
-				font-weight: 600;
-				cursor: pointer;
-				color: var(--text-color, #1e293b);
-			}
-			.pqr-pill-btn:hover { background: var(--control-bg, #f1f5f9); }
-			.pqr-pill-btn.primary {
-				border-color: var(--primary, #2563eb);
-				color: var(--primary, #2563eb);
-				background: rgba(37, 99, 235, 0.06);
-			}
-			.pqr-mother-row {
-				display: flex;
-				justify-content: space-between;
-				align-items: center;
-				gap: 10px;
-				padding: 10px 12px;
-				border: 1px solid var(--border-color, #e2e8f0);
-				border-radius: 10px;
-				margin-bottom: 8px;
-				cursor: pointer;
-				background: var(--card-bg, #fff);
-				transition: border-color 0.15s ease, background 0.15s ease;
-			}
-			.pqr-mother-row:hover {
-				border-color: var(--primary, #2563eb);
-				background: var(--subtle-fg, #f8fafc);
-			}
-			.pqr-big-count {
-				font-size: 32px;
-				font-weight: 800;
-				line-height: 1;
-				color: var(--text-color, #0f172a);
-			}
-			.pqr-plan-box {
-				border: 1px solid var(--border-color, #e2e8f0);
-				border-radius: 10px;
-				padding: 12px 14px;
-				margin-top: 10px;
-				background: var(--subtle-fg, #f8fafc);
-			}
-			.pqr-plan-row {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: flex-end;
-				gap: 12px;
-				margin-top: 10px;
-			}
-			.pqr-select {
-				height: 36px;
-				border-radius: 10px !important;
-				font-weight: 600;
-			}
-			.pqr-link-btn {
-				border: 0;
-				background: transparent;
-				padding: 0;
-				font-size: 12px;
-				color: var(--text-muted, #64748b);
-				text-decoration: underline;
-				cursor: pointer;
-			}
-			.pqr-link-btn:hover { color: var(--text-color, #0f172a); }
-		`;
-		document.head.appendChild(style);
+		// All dialogs now use native ERPNext / Frappe UI styling.
 	}
 
 	function escapeHtml(value) {
@@ -199,31 +86,95 @@
 		return `${escaped === raw ? "" : "^FH_"}^FD${escaped}^FS\n`;
 	}
 
-	function loadPrinterPrefs() {
-		try {
-			const raw = window.localStorage?.getItem(LAYOUT_KEY);
-			if (!raw) return { printer: "", qzTimeout: 8 };
-			const parsed = JSON.parse(raw);
-			const timeout = Number(parsed?.qzTimeout);
-			return {
-				printer: String(parsed?.printer || "").slice(0, 200),
-				qzTimeout: Number.isFinite(timeout) && timeout >= 1 && timeout <= 60 ? Math.round(timeout) : 8,
-			};
-		} catch (_err) {
-			return { printer: "", qzTimeout: 8 };
+	function mmToDots(mm, dpi) {
+		return Math.round((Number(mm) * Number(dpi)) / 25.4);
+	}
+
+	function ptToDots(pt, dpi) {
+		return Math.max(8, Math.round((Number(pt) * Number(dpi)) / 72));
+	}
+
+	function normalizeProfile(raw, defaults) {
+		const c = { ...defaults };
+		if (!raw || typeof raw !== "object") return c;
+		for (const key of Object.keys(defaults)) {
+			if (key === "footer") {
+				c.footer = String(raw.footer || "").slice(0, 100);
+			} else if (key === "code_format") {
+				const v = String(raw.code_format || "").trim();
+				c.code_format = v === "QR Code" || v === "Barcode 1D (Code 128)" ? v : defaults.code_format;
+			} else if (key === "dpi") {
+				const d = Number(raw.dpi);
+				c.dpi = [203, 300, 600].includes(d) ? d : defaults.dpi;
+			} else if (key === "columns") {
+				const n = Math.round(Number(raw.columns));
+				if (Number.isFinite(n) && n >= 1 && n <= 3) c.columns = n;
+			} else {
+				const n = Number(raw[key]);
+				if (raw[key] !== "" && raw[key] != null && Number.isFinite(n)) c[key] = n;
+			}
 		}
+		return c;
+	}
+
+	function normalizeLayouts(raw) {
+		return {
+			unit: normalizeProfile(raw?.unit, DEFAULT_LAYOUTS.unit),
+			mother: normalizeProfile(raw?.mother, DEFAULT_LAYOUTS.mother),
+		};
+	}
+
+	function loadPrinterPrefs() {
+		let woPrinter = "";
+		let woTimeout = 8;
+		try {
+			const woRaw = window.localStorage?.getItem(WO_LAYOUT_KEY);
+			if (woRaw) {
+				const parsed = JSON.parse(woRaw);
+				woPrinter = String(parsed?.printer || "").slice(0, 200);
+				const t = Number(parsed?.qzTimeout);
+				if (Number.isFinite(t) && t >= 1 && t <= 60) woTimeout = Math.round(t);
+			}
+		} catch (_err) {
+			/* ignore */
+		}
+		try {
+			const raw = window.localStorage?.getItem(DESK_PRINTER_KEY);
+			if (raw) {
+				const parsed = JSON.parse(raw);
+				const t = Number(parsed?.qzTimeout);
+				return {
+					unitPrinter: String(parsed?.unitPrinter || woPrinter || "").slice(0, 200),
+					motherPrinter: String(parsed?.motherPrinter || "").slice(0, 200),
+					qzTimeout: Number.isFinite(t) && t >= 1 && t <= 60 ? Math.round(t) : woTimeout,
+				};
+			}
+		} catch (_err) {
+			/* ignore */
+		}
+		return { unitPrinter: woPrinter, motherPrinter: "", qzTimeout: woTimeout };
+	}
+
+	function savePrinterPrefs(prefs) {
+		const t = Math.round(Number(prefs?.qzTimeout));
+		const normalized = {
+			unitPrinter: String(prefs?.unitPrinter || "").slice(0, 200),
+			motherPrinter: String(prefs?.motherPrinter || "").slice(0, 200),
+			qzTimeout: Number.isFinite(t) && t >= 1 && t <= 60 ? t : 8,
+		};
+		window.localStorage?.setItem(DESK_PRINTER_KEY, JSON.stringify(normalized));
+		return normalized;
 	}
 
 	function packagingLine(label) {
 		if (label.label_type === "Mother") {
-			const uom = label.uom || "Mother";
 			const childUom = label.child_uom || "";
 			const childQty = label.child_qty || 0;
 			const stockPart =
 				label.conversion_factor && label.stock_uom
 					? ` (${formatNumber(label.conversion_factor)} ${label.stock_uom})`
 					: "";
-			return `ISI: ${childQty} ${childUom}${stockPart}`.trim() || uom;
+			return `ISI: ${childQty} ${childUom}${stockPart}`.trim() || (label.uom || "");
 		}
 		if (label.uom) {
 			const stockPart =
@@ -235,117 +186,410 @@
 		return "";
 	}
 
-	function singleLabelZpl(label, offsetX, sequence) {
-		const x = offsetX;
-		const bold = (px, py, h, w, text, fb = "") =>
-			`^FO${px},${py}^A0N,${h},${w}${fb}${zplField(text)}` +
-			`^FO${px + 1},${py}^A0N,${h},${w}${fb}${zplField(text)}`;
+	// ISO/IEC 15417 Code 128 patterns (0..105 = 11 modules each, 106 Stop = 13 modules)
+	const CODE128_PATTERNS = [
+		"212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
+		"221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
+		"221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
+		"212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+		"231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
+		"231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
+		"314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
+		"112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+		"111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
+		"214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
+		"114131", "311141", "411131", "211412", "211214", "211232", "2331112",
+	];
+
+	function encodeCode128(text) {
+		const raw = String(text ?? "").trim() || "0";
+		const codes = [];
+		const useC = /^[0-9]{4,}$/.test(raw) && raw.length % 2 === 0;
+		if (useC) {
+			codes.push(105);
+			for (let i = 0; i < raw.length; i += 2) {
+				codes.push(parseInt(raw.slice(i, i + 2), 10));
+			}
+		} else {
+			codes.push(104);
+			for (let i = 0; i < raw.length; i++) {
+				const ch = raw.charCodeAt(i);
+				codes.push(ch >= 32 && ch <= 126 ? ch - 32 : 0);
+			}
+		}
+		let checksum = codes[0];
+		for (let i = 1; i < codes.length; i++) {
+			checksum += i * codes[i];
+		}
+		codes.push(checksum % 103);
+		codes.push(106);
+
+		const rects = [];
+		let x = 0;
+		for (const code of codes) {
+			const pat = CODE128_PATTERNS[code];
+			for (let j = 0; j < pat.length; j++) {
+				const w = Number(pat[j]);
+				if (j % 2 === 0) rects.push({ x, w });
+				x += w;
+			}
+		}
+		return { totalModules: x, rects, useC, raw };
+	}
+
+	function code128Svg(text, maxWidthMm) {
+		const { totalModules, rects } = encodeCode128(text);
+		const quiet = 10;
+		const fullW = totalModules + quiet * 2;
+		const bars = rects.map((r) => `<rect x="${r.x + quiet}" y="0" width="${r.w}" height="100"/>`).join("");
+		const naturalMm = fullW * 0.375;
+		const widthStyle = maxWidthMm && naturalMm < maxWidthMm ? `width:${naturalMm.toFixed(2)}mm;` : "width:100%;";
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fullW} 100" preserveAspectRatio="none" shape-rendering="crispEdges" style="${widthStyle}height:100%;margin:0 auto;display:block;"><g fill="#000">${bars}</g></svg>`;
+	}
+
+	function isUnitBarcode1D(cfg) {
+		return cfg.code_format === "Barcode 1D (Code 128)";
+	}
+
+	function unitBarcodeMetaLines(label, cfg) {
+		const sku = String(label.sku || label.qr_value || "");
+		const line1 = sku;
+		const dateParts = [];
+		if (!label.is_static_barcode || label.receipt_date) {
+			dateParts.push(`RCP : ${formatShortDate(label.receipt_date)}`);
+		}
+		if (!label.is_static_barcode || label.expiry_date) {
+			dateParts.push(`EXP : ${formatShortDate(label.expiry_date)}`);
+		}
+		const line2 = dateParts.join("   ") || (cfg.footer || "");
+		return { line1, line2 };
+	}
+
+	function unitBarcode1DZpl(label, offsetX, cfg) {
+		const dpi = cfg.dpi;
+		const scale = dpi / 203;
+		const u = (n) => Math.round(n * scale);
+		const colW = mmToDots(cfg.width_mm, dpi);
+		const colH = mmToDots(cfg.height_mm, dpi);
+		const margin = Math.max(u(10), mmToDots(cfg.margin_mm, dpi));
+		const innerW = Math.max(80, colW - margin * 2);
+		const prodDots = Math.min(u(26), ptToDots(cfg.product_font_pt, dpi));
+		const detailDots = Math.min(u(18), Math.max(u(13), Math.round(ptToDots(cfg.detail_font_pt, dpi) * 0.82)));
+		const codeVal = String(label.qr_value || label.sku || "0");
+		const { line1, line2 } = unitBarcodeMetaLines(label, cfg);
+		const hasLine2 = Boolean(line2);
+
+		const textShiftX = mmToDots(cfg.text_x_mm, dpi);
+		const textShiftY = mmToDots(cfg.text_y_mm, dpi);
+		const bcShiftX = mmToDots(cfg.qr_x_mm, dpi);
+		const bcShiftY = mmToDots(cfg.qr_y_mm, dpi);
+
+		const bold = (px, py, size, text) =>
+			`^FO${px},${py}^A0N,${size},${size}^FB${innerW},1,0,C${zplField(text)}` +
+			`^FO${px + u(1)},${py}^A0N,${size},${size}^FB${innerW},1,0,C${zplField(text)}`;
 
 		let zpl = "";
-		const isMother = label.label_type === "Mother";
-		const seqText = label.child_number ? `#${label.child_number}` : String(sequence);
-		zpl += bold(x + 340, 14, 16, 16, seqText, "^FB52,1,0,R");
+		// Top: full-width item name (shifted down cleanly from top edge)
+		const nameY = Math.max(0, u(22) + textShiftY);
+		zpl += bold(offsetX + margin + textShiftX, nameY, prodDots, label.item_name || label.item_name_main || "");
 
-		if (isMother) {
-			zpl += `^FO${x + 12},12^GB168,22,2^FS\n`;
-			zpl += bold(x + 16, 16, 16, 16, `MOTHER ${(label.uom || "").toUpperCase()}`, "^FB160,1,0,C");
-			zpl += `^FO${x + 48},38^BQN,2,3${zplField(`QA,${label.qr_value}`)}`;
-		} else {
-			zpl += `^FO${x + 48},28^BQN,2,4${zplField(`QA,${label.qr_value}`)}`;
-		}
+		// Middle: centered Code 128 barcode with exact subset match (mode N) & ISO quiet zones
+		const { totalModules, useC, raw: bcRaw } = encodeCode128(codeVal);
+		const widthBudget = colW - u(8);
+		const candidates = [Math.max(3, u(3)), Math.max(2, u(2)), Math.max(1, u(1))];
+		const modW = candidates.find((w) => (totalModules + 20) * w <= widthBudget) || Math.max(1, u(1));
+		const bcW = totalModules * modW;
+		const bcX = Math.max(offsetX + u(4), offsetX + Math.round((colW - bcW) / 2) + bcShiftX);
+		const bcY = Math.max(0, nameY + prodDots + u(6) + bcShiftY);
+		const bottomReserved = hasLine2 ? detailDots * 2 + u(12) : detailDots + u(10);
+		const barH = Math.max(u(32), colH - bcY - bottomReserved);
+		const zplBarcodeData = useC ? `>;${bcRaw}` : `>:${bcRaw.replace(/>/g, ">0")}`;
+		zpl += `^BY${modW},2,${barH}\n^FO${bcX},${bcY}^BCN,${barH},N,N,N,N${zplField(zplBarcodeData)}`;
 
-		let y = 18;
-		if (label.item_name_prefix) {
-			zpl += bold(x + 188, y, 16, 16, label.item_name_prefix);
-			y += 18;
-			zpl += bold(x + 188, y, 22, 22, label.item_name_main || label.item_name || "");
-			y += 24;
-		} else {
-			zpl += bold(x + 188, y, 22, 22, label.item_name_main || label.item_name || "");
-			y += 26;
+		// Bottom: SKU + optional RCP / EXP
+		const line1Y = Math.max(0, bcY + barH + u(5));
+		zpl += bold(offsetX + margin + textShiftX, line1Y, detailDots, line1);
+		if (hasLine2) {
+			const line2Y = Math.max(0, line1Y + detailDots + u(3));
+			zpl += bold(offsetX + margin + textShiftX, line2Y, detailDots, line2);
 		}
-
-		const pack = packagingLine(label);
-		if (pack) {
-			zpl += bold(x + 188, y, 18, 18, pack);
-			y += 22;
-		}
-		zpl += bold(x + 188, y, 18, 18, `SKU : ${label.sku || ""}`);
-		y += 21;
-		zpl += bold(x + 188, y, 18, 18, `RCP : ${formatShortDate(label.receipt_date)}`);
-		y += 21;
-		zpl += bold(x + 188, y, 18, 18, `EXP : ${formatShortDate(label.expiry_date)}`);
 		return zpl;
 	}
 
-	function buildZplJobs(labels) {
+	function unitLabelParts(label, cfg) {
+		const dpi = cfg.dpi;
+		const scale = dpi / 203;
+		const u = (n) => Math.round(n * scale);
+		const shift = mmToDots(cfg.margin_mm, dpi);
+		const size = Math.round((cfg.detail_font_pt * dpi) / 72);
+		const productSize = Math.round((cfg.product_font_pt * dpi) / 72);
+		const fontRatio = size / 21;
+		const productRatio = productSize / 26;
+		const smallSize = Math.round(18 * fontRatio);
+		const colW = mmToDots(cfg.width_mm, dpi);
+		const qrX = Math.max(0, u(68) + shift + mmToDots(cfg.qr_x_mm, dpi));
+		const qrY = Math.max(0, u(32) + shift + mmToDots(cfg.qr_y_mm, dpi));
+		const qrScale = Math.min(10, Math.max(2, Math.round((4 * cfg.qr_size_mm * scale) / 16)));
+		const textX = Math.max(0, u(192) + shift + mmToDots(cfg.text_x_mm, dpi));
+		const textY = Math.max(0, u(32) + shift + mmToDots(cfg.text_y_mm, dpi));
+		const maxTextW = Math.max(40, colW - textX - shift);
+
+		const parts = [];
+		let y = textY;
+		const add = (text, fontSize) => parts.push({ x: textX, y, size: fontSize, text });
+
+		if (label.item_name_prefix) {
+			add(label.item_name_prefix, smallSize);
+			y += Math.round((20 * smallSize) / 18);
+			add(label.item_name_main || label.item_name || "", productSize);
+			y += Math.round(28 * productRatio);
+		} else {
+			add(label.item_name_main || label.item_name || "", productSize);
+			y += Math.round(30 * productRatio);
+		}
+
+		const rowStep = Math.round(24 * fontRatio);
+		add(`SKU : ${label.sku || ""}`, size);
+		y += rowStep;
+		if (!label.is_static_barcode || label.receipt_date) {
+			add(`RCP : ${formatShortDate(label.receipt_date)}`, size);
+			y += rowStep;
+		}
+		if (!label.is_static_barcode || label.expiry_date) {
+			add(`EXP : ${formatShortDate(label.expiry_date)}`, size);
+			y += rowStep;
+		}
+		if (cfg.footer) {
+			add(cfg.footer, size);
+		}
+
+		return { u, qrX, qrY, qrScale, maxTextW, parts };
+	}
+
+	function unitLabelZpl(label, offsetX, _sequence, cfg) {
+		if (isUnitBarcode1D(cfg)) {
+			return unitBarcode1DZpl(label, offsetX, cfg);
+		}
+		const g = unitLabelParts(label, cfg);
+		const bold = (px, py, size, text) =>
+			`^FO${px},${py}^A0N,${size},${size}^FB${g.maxTextW},1,0,L${zplField(text)}` +
+			`^FO${px + g.u(1)},${py}^A0N,${size},${size}^FB${g.maxTextW},1,0,L${zplField(text)}`;
+
+		let zpl = `^FO${offsetX + g.qrX},${g.qrY}^BQN,2,${g.qrScale}${zplField(`QA,${label.qr_value}`)}`;
+		for (const part of g.parts) {
+			zpl += bold(offsetX + part.x, part.y, part.size, part.text);
+		}
+		return zpl;
+	}
+
+	function motherLabelZpl(label, offsetX, cfg) {
+		const dpi = cfg.dpi;
+		const scale = dpi / 203;
+		const u = (n) => Math.round(n * scale);
+		const colW = mmToDots(cfg.width_mm, dpi);
+		const colH = mmToDots(cfg.height_mm, dpi);
+		const margin = Math.max(u(10), mmToDots(cfg.margin_mm, dpi));
+		const prodDots = ptToDots(cfg.product_font_pt, dpi);
+		const detailDots = ptToDots(cfg.detail_font_pt, dpi);
+		const smallDots = Math.max(u(14), Math.round(detailDots * 0.85));
+
+		const bold = (px, py, size, text, fb = "") =>
+			`^FO${px},${py}^A0N,${size},${size}${fb}${zplField(text)}` +
+			`^FO${px + u(1)},${py}^A0N,${size},${size}${fb}${zplField(text)}`;
+
+		// Left block: large QR (horizontally like production label, scaled up)
+		const maxQrDots = Math.min(Math.round(colW * 0.42), Math.max(u(80), colH - margin * 2 - smallDots - u(8)));
+		const targetQrDots = Math.min(maxQrDots, mmToDots(cfg.qr_size_mm, dpi));
+		const qrMag = Math.min(10, Math.max(3, Math.round((5 * targetQrDots) / u(165))));
+		const qrX = Math.max(0, offsetX + margin + mmToDots(cfg.qr_x_mm, dpi));
+		const qrY = Math.max(0, Math.round((colH - targetQrDots - smallDots - u(4)) / 2) + mmToDots(cfg.qr_y_mm, dpi));
+
+		let zpl = `^FO${qrX},${qrY}^BQN,2,${qrMag}${zplField(`QA,${label.qr_value}`)}`;
+		const idText = String(label.name || label.serial_no || "");
+		if (idText) {
+			const idY = Math.min(colH - smallDots - u(4), qrY + targetQrDots + u(4));
+			zpl += bold(qrX, idY, smallDots, idText, `^FB${targetQrDots},1,0,C`);
+		}
+
+		// Right block: stacked text matching production layout
+		const textX = Math.max(0, offsetX + margin + targetQrDots + u(14) + mmToDots(cfg.text_x_mm, dpi));
+		const textW = Math.max(80, offsetX + colW - textX - margin);
+		let y = Math.max(0, margin + u(4) + mmToDots(cfg.text_y_mm, dpi));
+
+		const headerText = `MOTHER${label.uom ? " - " + String(label.uom).toUpperCase() : ""}`;
+		zpl += bold(textX, y, smallDots, headerText, `^FB${textW},1,0,L`);
+		y += Math.round(smallDots * 1.25);
+
+		if (label.item_name_prefix) {
+			zpl += bold(textX, y, smallDots, label.item_name_prefix, `^FB${textW},1,0,L`);
+			y += Math.round(smallDots * 1.15);
+			zpl += bold(textX, y, prodDots, label.item_name_main || label.item_name || "", `^FB${textW},2,1,L`);
+			y += Math.round(prodDots * 1.25);
+		} else {
+			zpl += bold(textX, y, prodDots, label.item_name || label.item_name_main || "", `^FB${textW},2,1,L`);
+			y += Math.round(prodDots * 1.9);
+		}
+
+		const step = Math.round(detailDots * 1.28);
+		const pack = packagingLine(label);
+		if (pack) {
+			zpl += bold(textX, y, detailDots, pack, `^FB${textW},1,0,L`);
+			y += step;
+		}
+		zpl += bold(textX, y, detailDots, `SKU : ${label.sku || ""}`, `^FB${textW},1,0,L`);
+		y += step;
+		if (label.batch_no) {
+			zpl += bold(textX, y, detailDots, `BATCH : ${label.batch_no}`, `^FB${textW},1,0,L`);
+			y += step;
+		}
+		zpl += bold(textX, y, detailDots, `RCP : ${formatShortDate(label.receipt_date)}`, `^FB${textW},1,0,L`);
+		y += step;
+		zpl += bold(textX, y, detailDots, `EXP : ${formatShortDate(label.expiry_date)}`, `^FB${textW},1,0,L`);
+		if (cfg.footer) {
+			y += step;
+			zpl += bold(textX, y, smallDots, cfg.footer, `^FB${textW},1,0,L`);
+		}
+		return zpl;
+	}
+
+	function buildZplJobsForGroup(labels, kind, cfg) {
+		const dpi = cfg.dpi;
+		const cols = cfg.columns;
+		const colW = mmToDots(cfg.width_mm, dpi);
+		const gap = mmToDots(cfg.gap_mm, dpi);
+		const height = mmToDots(cfg.height_mm, dpi);
+		const paperW = colW * cols + gap * (cols - 1);
 		const jobs = [];
-		for (let i = 0; i < labels.length; i += 2) {
-			let job = "^XA\n^PW800\n^LL160\n";
-			job += singleLabelZpl(labels[i], 0, i + 1);
-			if (i + 1 < labels.length) {
-				job += singleLabelZpl(labels[i + 1], 400, i + 2);
+		for (let start = 0; start < labels.length; start += cols) {
+			let job = `^XA\n^PW${paperW}\n^LL${height}\n`;
+			for (let col = 0; col < cols && start + col < labels.length; col++) {
+				const label = labels[start + col];
+				const offsetX = col * (colW + gap);
+				job += kind === "Mother"
+					? motherLabelZpl(label, offsetX, cfg)
+					: unitLabelZpl(label, offsetX, start + col + 1, cfg);
 			}
 			jobs.push(job + "^XZ\n");
 		}
 		return jobs;
 	}
 
-	function buildBrowserHtml(labels) {
-		const rows = [];
-		for (let i = 0; i < labels.length; i += 2) {
-			const pair = labels.slice(i, i + 2).map((label, offset) => {
-				const isMother = label.label_type === "Mother";
-				const seq = label.child_number ? `#${label.child_number}` : String(i + offset + 1);
+	function buildBrowserHtml(motherLabels, unitLabels, layouts) {
+		const mCfg = layouts.mother;
+		const uCfg = layouts.unit;
+		const mPaperW = mCfg.width_mm * mCfg.columns + mCfg.gap_mm * (mCfg.columns - 1);
+		const uPaperW = uCfg.width_mm * uCfg.columns + uCfg.gap_mm * (uCfg.columns - 1);
+
+		const sections = [];
+
+		// Render Mother labels: horizontal layout (large QR left, info right — matching production style)
+		const mQrMm = Math.min(mCfg.qr_size_mm, mCfg.width_mm * 0.42, Math.max(12, mCfg.height_mm - mCfg.margin_mm * 2 - 4));
+		for (let i = 0; i < motherLabels.length; i += mCfg.columns) {
+			const cells = motherLabels.slice(i, i + mCfg.columns).map((label) => {
 				const pack = packagingLine(label);
 				const qrImg = label.qr_svg_base64
 					? `<img src="data:image/svg+xml;base64,${label.qr_svg_base64}" alt="QR ${escapeHtml(label.qr_value)}">`
 					: "";
-				const badge = isMother
-					? `<div class="badge-mother">MOTHER ${escapeHtml((label.uom || "").toUpperCase())}</div>`
-					: "";
+				const idText = label.name || label.serial_no || "";
 				const nameHtml = label.item_name_prefix
-					? `<div class="item-prefix">${escapeHtml(label.item_name_prefix)}</div><div class="item-main">${escapeHtml(label.item_name_main || "")}</div>`
-					: `<div class="item-main">${escapeHtml(label.item_name_main || label.item_name || "")}</div>`;
-				return `<article class="lbl ${isMother ? "lbl-mother" : ""}">
-					<div class="seq">${escapeHtml(seq)}</div>
-					<div class="col-left">${badge}<div class="qr">${qrImg}</div><div class="serial-small">${escapeHtml(label.serial_no || "")}</div></div>
-					<div class="col-right">
+					? `<div class="m-prefix" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">${escapeHtml(label.item_name_prefix)}</div><div class="m-name" style="font-size:${mCfg.product_font_pt}pt;">${escapeHtml(label.item_name_main || "")}</div>`
+					: `<div class="m-name" style="font-size:${mCfg.product_font_pt}pt;">${escapeHtml(label.item_name || label.item_name_main || "")}</div>`;
+				return `<article class="lbl-m">
+					<div class="m-left" style="transform:translate(${mCfg.qr_x_mm}mm,${mCfg.qr_y_mm}mm);">
+						<div class="m-qr" style="width:${mQrMm}mm;height:${mQrMm}mm;">${qrImg}</div>
+						${idText ? `<div class="m-id" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1.5)}pt;">${escapeHtml(idText)}</div>` : ""}
+					</div>
+					<div class="m-right" style="transform:translate(${mCfg.text_x_mm}mm,${mCfg.text_y_mm}mm);">
+						<div class="m-tag" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">MOTHER${label.uom ? " · " + escapeHtml(String(label.uom).toUpperCase()) : ""}</div>
 						${nameHtml}
-						${pack ? `<div class="pack-line">${escapeHtml(pack)}</div>` : ""}
-						<div class="meta">SKU : ${escapeHtml(label.sku || "")}</div>
-						<div class="meta">RCP : ${escapeHtml(formatShortDate(label.receipt_date))}</div>
-						<div class="meta">EXP : ${escapeHtml(formatShortDate(label.expiry_date))}</div>
+						${pack ? `<div class="m-pack" style="font-size:${mCfg.detail_font_pt}pt;">${escapeHtml(pack)}</div>` : ""}
+						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">SKU : ${escapeHtml(label.sku || "")}</div>
+						${label.batch_no ? `<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">BATCH : ${escapeHtml(label.batch_no)}</div>` : ""}
+						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">RCP : ${escapeHtml(formatShortDate(label.receipt_date))}</div>
+						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">EXP : ${escapeHtml(formatShortDate(label.expiry_date))}</div>
+						${mCfg.footer ? `<div class="m-footer" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">${escapeHtml(mCfg.footer)}</div>` : ""}
 					</div>
 				</article>`;
 			});
-			rows.push(`<section class="row">${pair.join("")}</section>`);
+			sections.push(`<section class="row-m">${cells.join("")}</section>`);
 		}
+
+		// Render Unit labels: Barcode 1D (Code 128) stacked full-width OR QR matching production geometry
+		const dotsToMm = (dots, dpi) => (dots * 25.4) / dpi;
+		for (let i = 0; i < unitLabels.length; i += uCfg.columns) {
+			const cells = unitLabels.slice(i, i + uCfg.columns).map((label) => {
+				if (isUnitBarcode1D(uCfg)) {
+					const codeVal = String(label.qr_value || label.sku || "0");
+					const { line1, line2 } = unitBarcodeMetaLines(label, uCfg);
+					const prodPt = Math.min(9.5, uCfg.product_font_pt);
+					const detPt = Math.min(6.5, Math.max(5.2, uCfg.detail_font_pt * 0.8));
+					const innerMm = Math.max(10, uCfg.width_mm - Math.max(1.5, uCfg.margin_mm) * 2);
+					return `<article class="lbl-u lbl-u-1d">
+						<div class="u1d-name" style="font-size:${prodPt}pt;transform:translate(${uCfg.text_x_mm}mm,${uCfg.text_y_mm}mm);">${escapeHtml(label.item_name || label.item_name_main || "")}</div>
+						<div class="u1d-bars" style="transform:translate(${uCfg.qr_x_mm}mm,${uCfg.qr_y_mm}mm);">${code128Svg(codeVal, innerMm)}</div>
+						<div class="u1d-meta" style="font-size:${detPt}pt;transform:translate(${uCfg.text_x_mm}mm,${uCfg.text_y_mm}mm);">${escapeHtml(line1)}</div>
+						${line2 ? `<div class="u1d-meta" style="font-size:${detPt}pt;transform:translate(${uCfg.text_x_mm}mm,${uCfg.text_y_mm}mm);">${escapeHtml(line2)}</div>` : ""}
+					</article>`;
+				}
+				const g = unitLabelParts(label, uCfg);
+				const qrImg = label.qr_svg_base64
+					? `<img src="data:image/svg+xml;base64,${label.qr_svg_base64}" alt="QR ${escapeHtml(label.qr_value)}">`
+					: "";
+				const qrMm = Math.min(uCfg.height_mm - 2, uCfg.qr_size_mm * 0.85);
+				const textHtml = g.parts
+					.map(
+						(part) =>
+							`<div class="u-text" style="left:${dotsToMm(part.x, uCfg.dpi)}mm;top:${dotsToMm(part.y, uCfg.dpi)}mm;font-size:${dotsToMm(part.size, uCfg.dpi)}mm;width:${dotsToMm(g.maxTextW, uCfg.dpi)}mm;">${escapeHtml(part.text)}</div>`
+					)
+					.join("");
+				return `<article class="lbl-u">
+					<div class="u-qr" style="left:${dotsToMm(g.qrX, uCfg.dpi)}mm;top:${dotsToMm(g.qrY, uCfg.dpi)}mm;width:${qrMm}mm;height:${qrMm}mm;">${qrImg}</div>
+					${textHtml}
+				</article>`;
+			});
+			sections.push(`<section class="row-u">${cells.join("")}</section>`);
+		}
+
+		const defaultPageCss = motherLabels.length && !unitLabels.length
+			? `@page { size: ${mPaperW}mm ${mCfg.height_mm}mm; margin: 0; }`
+			: `@page { size: ${uPaperW}mm ${uCfg.height_mm}mm; margin: 0; }`;
+
 		return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Product QR Labels</title><style>
-			@page { size: 100mm 20mm; margin: 0; }
+			${defaultPageCss}
+			@page mother_page { size: ${mPaperW}mm ${mCfg.height_mm}mm; margin: 0; }
+			@page unit_page { size: ${uPaperW}mm ${uCfg.height_mm}mm; margin: 0; }
 			* { box-sizing: border-box; }
 			html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
-			.row { width: 100mm; height: 20mm; display: flex; break-after: page; page-break-after: always; }
-			.row:last-child { break-after: auto; page-break-after: auto; }
-			.lbl { width: 50mm; height: 20mm; position: relative; display: flex; align-items: center; gap: 1.5mm; padding: 1mm 1.5mm; overflow: hidden; background: #fff; }
-			.lbl-mother { border: 0.35mm solid #000; }
-			.seq { position: absolute; top: 0.8mm; right: 1.4mm; font-size: 5.5pt; font-weight: 700; }
-			.col-left { width: 16mm; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-			.badge-mother { font-size: 5pt; font-weight: 900; border: 0.3mm solid #000; padding: 0.2mm 0.8mm; margin-bottom: 0.4mm; text-align: center; line-height: 1; white-space: nowrap; }
-			.qr img { width: 13mm; height: 13mm; display: block; }
-			.lbl-mother .qr img { width: 11mm; height: 11mm; }
-			.serial-small { font-size: 4.8pt; font-weight: 700; margin-top: 0.3mm; line-height: 1; }
-			.col-right { flex: 1; min-width: 0; padding-right: 3mm; }
-			.item-prefix { font-size: 5.5pt; font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.item-main { font-size: 7.5pt; font-weight: 900; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.pack-line { font-size: 6pt; font-weight: 800; line-height: 1.1; margin-top: 0.4mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.meta { font-size: 5.8pt; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			@media screen { body { background: #eee; padding: 8px; } .row { margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.15); } }
-		</style></head><body>${rows.join("")}</body></html>`;
+			.row-m { page: mother_page; width: ${mPaperW}mm; height: ${mCfg.height_mm}mm; display: flex; gap: ${mCfg.gap_mm}mm; break-after: page; page-break-after: always; }
+			.row-u { page: unit_page; width: ${uPaperW}mm; height: ${uCfg.height_mm}mm; display: flex; gap: ${uCfg.gap_mm}mm; break-after: page; page-break-after: always; }
+			section:last-child { break-after: auto; page-break-after: auto; }
+			.lbl-m { width: ${mCfg.width_mm}mm; height: ${mCfg.height_mm}mm; padding: ${mCfg.margin_mm}mm; display: flex; flex-direction: row; align-items: center; gap: 2.5mm; overflow: hidden; flex-shrink: 0; background: #fff; }
+			.m-left { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+			.m-qr { flex-shrink: 0; }
+			.m-qr img { width: 100%; height: 100%; display: block; }
+			.m-id { font-weight: 700; color: #111; margin-top: 0.8mm; line-height: 1.05; text-align: center; white-space: nowrap; }
+			.m-right { flex: 1; min-width: 0; text-align: left; }
+			.m-tag { font-weight: 900; line-height: 1.1; letter-spacing: 0.03em; margin-bottom: 0.6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-prefix { font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-name { font-weight: 900; line-height: 1.08; max-height: 2.25em; overflow: hidden; margin-bottom: 0.8mm; }
+			.m-pack { font-weight: 800; line-height: 1.15; margin-bottom: 0.5mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-meta { font-weight: 700; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-footer { font-weight: 700; margin-top: 0.5mm; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.lbl-u { width: ${uCfg.width_mm}mm; height: ${uCfg.height_mm}mm; position: relative; overflow: hidden; flex-shrink: 0; background: #fff; }
+			.lbl-u-1d { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; padding: ${Math.max(2.6, uCfg.margin_mm + 2.6)}mm ${Math.max(1.5, uCfg.margin_mm)}mm ${Math.max(1.2, uCfg.margin_mm)}mm; }
+			.u1d-name { font-weight: 900; text-align: center; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+			.u1d-bars { flex: 1; min-height: 0; width: 100%; padding: 0.6mm 0; display: flex; align-items: stretch; justify-content: center; }
+			.u1d-bars svg { height: 100%; display: block; }
+			.u1d-meta { font-weight: 700; text-align: center; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+			.u-qr, .u-text { position: absolute; }
+			.u-qr img { width: 100%; height: 100%; display: block; }
+			.u-text { font-family: Arial, Helvetica, sans-serif; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			@media screen { body { background: #eee; padding: 8px; } section { margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.15); } }
+		</style></head><body>${sections.join("")}</body></html>`;
 	}
 
-	async function printViaBrowser(labels) {
-		const html = buildBrowserHtml(labels);
+	async function printViaBrowser(motherLabels, unitLabels, layouts) {
+		const html = buildBrowserHtml(motherLabels, unitLabels, layouts);
 		if (activeFrame) activeFrame.remove();
 		const frame = document.createElement("iframe");
 		activeFrame = frame;
@@ -444,25 +688,51 @@
 		return qz;
 	}
 
-	async function printLabels(payload) {
+	async function inspectQzPrinters(timeoutSeconds) {
+		const qz = await connectQzWithTimeout(timeoutSeconds);
+		const [found, sysDefault] = await Promise.allSettled([qz.printers.find(), qz.printers.getDefault()]);
+		if (found.status === "rejected") throw found.reason;
+		return {
+			printers: Array.isArray(found.value) ? found.value : found.value ? [found.value] : [],
+			defaultPrinter: sysDefault.status === "fulfilled" ? sysDefault.value || "" : "",
+		};
+	}
+
+	async function printLabels(payload, options = {}) {
 		const labels = Array.isArray(payload) ? payload : payload?.labels || [];
 		if (!labels.length) {
 			throw new Error("Tidak ada label untuk dicetak.");
 		}
+		const layouts = normalizeLayouts(options.layouts || payload?.layouts);
+		const motherLabels = labels.filter((l) => l.label_type === "Mother");
+		const unitLabels = labels.filter((l) => l.label_type !== "Mother");
 		const prefs = loadPrinterPrefs();
+
 		try {
 			const qz = await connectQzWithTimeout(prefs.qzTimeout);
-			const printer = prefs.printer || (await qz.printers.getDefault());
-			const config = qz.configs.create(printer, { encoding: "UTF-8" });
-			await qz.print(config, buildZplJobs(labels));
+			const defaultPrinter = await qz.printers.getDefault();
+			const unitPrinter = prefs.unitPrinter || defaultPrinter;
+			const motherPrinter = prefs.motherPrinter || unitPrinter;
+			const printedDestinations = [];
+
+			if (motherLabels.length) {
+				const jobs = buildZplJobsForGroup(motherLabels, "Mother", layouts.mother);
+				await qz.print(qz.configs.create(motherPrinter, { encoding: "UTF-8" }), jobs);
+				printedDestinations.push(`${motherLabels.length} Mother → ${motherPrinter}`);
+			}
+			if (unitLabels.length) {
+				const jobs = buildZplJobsForGroup(unitLabels, "Unit", layouts.unit);
+				await qz.print(qz.configs.create(unitPrinter, { encoding: "UTF-8" }), jobs);
+				printedDestinations.push(`${unitLabels.length} Satuan → ${unitPrinter}`);
+			}
 			frappe.show_alert({
-				message: __("{0} label dikirim ke printer {1}.", [labels.length, escapeHtml(printer)]),
+				message: __("Terkirim ke printer QZ: {0}", [escapeHtml(printedDestinations.join(" | "))]),
 				indicator: "green",
 			});
-			return { qzPrint: true, printer };
+			return { qzPrint: true, destinations: printedDestinations };
 		} catch (qzError) {
 			console.warn("Product QR QZ print failed, falling back to browser print:", qzError);
-			await printViaBrowser(labels);
+			await printViaBrowser(motherLabels, unitLabels, layouts);
 			frappe.show_alert({
 				message: __("Dialog cetak browser dibuka untuk {0} label (pilih printer atau Save as PDF).", [labels.length]),
 				indicator: "blue",
@@ -471,274 +741,242 @@
 		}
 	}
 
+	function openPrinterSettingsDialog() {
+		const initial = loadPrinterPrefs();
+		let detected = [];
+		let osDefault = "";
+		let busy = false;
+		const canOpenSettings = frappe.model?.can_read?.("Product QR Settings");
+
+		const dialog = new frappe.ui.Dialog({
+			title: __("Atur Printer Komputer Ini"),
+			fields: [
+				{
+					fieldname: "qz_status",
+					fieldtype: "HTML",
+				},
+				{
+					fieldname: "unit_printer",
+					fieldtype: "Select",
+					label: __("Printer Label Satuan"),
+					options: [{ label: __("Default sistem (otomatis)"), value: "" }],
+					default: initial.unitPrinter,
+				},
+				{
+					fieldname: "mother_printer",
+					fieldtype: "Select",
+					label: __("Printer Label Mother"),
+					options: [{ label: __("Sama dengan Printer Satuan"), value: "" }],
+					default: initial.motherPrinter,
+					description: __("Bisa diarahkan ke printer berbeda bila stiker Mother terpisah."),
+				},
+				{
+					fieldname: "qz_timeout",
+					fieldtype: "Int",
+					label: __("Timeout Koneksi QZ Tray (detik)"),
+					default: initial.qzTimeout,
+					reqd: 1,
+					description: __("1–60 detik (default 8). Jika QZ tidak aktif, otomatis membuka dialog cetak browser."),
+				},
+				{
+					fieldname: "refresh_printers",
+					fieldtype: "Button",
+					label: __("Muat Ulang Daftar Printer QZ"),
+					click() {
+						discover();
+					},
+				},
+			],
+			secondary_action_label: canOpenSettings ? __("Pengaturan Layout Label") : undefined,
+			secondary_action: canOpenSettings
+				? () => {
+						dialog.hide();
+						frappe.set_route("Form", "Product QR Settings");
+				  }
+				: undefined,
+			primary_action_label: __("Simpan"),
+			primary_action(values) {
+				savePrinterPrefs({
+					unitPrinter: values.unit_printer || "",
+					motherPrinter: values.mother_printer || "",
+					qzTimeout: values.qz_timeout || 8,
+				});
+				frappe.show_alert({
+					message: __("Pengaturan printer disimpan di komputer ini."),
+					indicator: "green",
+				});
+				dialog.hide();
+			},
+		});
+
+		function setStatus(text, color) {
+			dialog.get_field("qz_status").$wrapper.html(
+				`<div class="mb-2"><span class="indicator-pill ${color}">${escapeHtml(text)}</span></div>`
+			);
+		}
+
+		function syncOptions() {
+			const curUnit = dialog.get_value("unit_printer") || initial.unitPrinter || "";
+			const curMother = dialog.get_value("mother_printer") || initial.motherPrinter || "";
+			const allPrinters = [...new Set([curUnit, curMother, ...detected].filter(Boolean))];
+			const unitOpts = [
+				{
+					label: osDefault ? `Default sistem — ${osDefault}` : __("Default sistem (otomatis)"),
+					value: "",
+				},
+				...allPrinters.map((p) => ({
+					label: detected.length && !detected.includes(p) ? `${p} — belum terdeteksi` : p,
+					value: p,
+				})),
+			];
+			const motherOpts = [
+				{ label: __("Sama dengan Printer Satuan"), value: "" },
+				...allPrinters.map((p) => ({
+					label: detected.length && !detected.includes(p) ? `${p} — belum terdeteksi` : p,
+					value: p,
+				})),
+			];
+			dialog.set_df_property("unit_printer", "options", unitOpts);
+			dialog.set_df_property("mother_printer", "options", motherOpts);
+			dialog.set_value("unit_printer", curUnit);
+			dialog.set_value("mother_printer", curMother);
+		}
+
+		async function discover() {
+			if (busy) return;
+			busy = true;
+			setStatus(__("Menghubungi QZ Tray…"), "blue");
+			try {
+				const timeout = Math.max(1, Math.min(60, Math.round(Number(dialog.get_value("qz_timeout")) || 8)));
+				const res = await inspectQzPrinters(timeout);
+				detected = res.printers;
+				osDefault = res.defaultPrinter;
+				setStatus(
+					detected.length
+						? __("QZ Tray aktif · {0} printer ditemukan", [detected.length])
+						: __("QZ Tray aktif, belum ada printer terdeteksi"),
+					detected.length ? "green" : "orange"
+				);
+			} catch (err) {
+				detected = [];
+				osDefault = "";
+				setStatus(__("QZ Tray tidak terhubung ({0})", [err?.message || "offline"]), "orange");
+			} finally {
+				busy = false;
+				syncOptions();
+			}
+		}
+
+		syncOptions();
+		dialog.show();
+		discover();
+		return dialog;
+	}
+
 	function openMotherUnpackDialog(initialMotherIdentifier, options = {}) {
-		ensureStyles();
 		let currentMother = null;
-		let activeMothers = [];
-		let unpackQty = 1;
+		let syncingSelection = false;
 
 		const dialog = new frappe.ui.Dialog({
 			title: __("Buka Mother Label"),
 			size: "large",
-			fields: [{ fieldname: "mother_body", fieldtype: "HTML" }],
-		});
-
-		const wrapper = dialog.get_field("mother_body").$wrapper;
-
-		async function loadActiveList(search = "") {
-			try {
-				const res = await frappe.call({
-					method: "product_qr.pr_labels.labels.list_active_mothers",
-					args: search ? { search } : {},
-				});
-				activeMothers = res.message || [];
-			} catch (_err) {
-				activeMothers = [];
-			}
-			renderPicker(search);
-		}
-
-		async function loadMother(identifier) {
-			const query = String(identifier || "").trim();
-			if (!query) {
-				currentMother = null;
-				await loadActiveList();
-				return;
-			}
-			wrapper.html(`<div class="p-4 text-center text-muted">${__("Membuka data Mother Label…")}</div>`);
-			try {
-				const res = await frappe.call({
-					method: "product_qr.pr_labels.labels.get_mother_status",
-					args: { mother_identifier: query },
-				});
-				currentMother = res.message;
-				unpackQty = Math.min(1, currentMother.remaining_child_qty || 0) || 1;
-				renderMother();
-			} catch (err) {
-				currentMother = null;
-				frappe.show_alert({
-					message: escapeHtml(err?.message || __("Mother Label tidak ditemukan.")),
-					indicator: "red",
-				});
-				await loadActiveList(query);
-			}
-		}
-
-		function renderPicker(search = "") {
-			const listHtml = activeMothers.length
-				? activeMothers
-						.map(
-							(m) => `<div class="pqr-mother-row" data-pick="${escapeHtml(m.name)}">
-								<div>
-									<div style="font-weight:700;font-size:14px;">${escapeHtml(m.item_name)}</div>
-									<div class="text-muted small">
-										${escapeHtml(m.name)} · ${escapeHtml(m.item_code)}
-										${m.batch_no ? ` · Batch ${escapeHtml(m.batch_no)}` : ""}
-										${m.expiry_date ? ` · EXP ${escapeHtml(formatShortDate(m.expiry_date))}` : ""}
-									</div>
-								</div>
-								<div class="text-right">
-									<div>${statusBadgeHtml(m.status)}</div>
-									<div class="small mt-1"><strong>Sisa ${m.remaining_child_qty}/${m.child_qty} ${escapeHtml(m.child_uom || "")}</strong> · ${escapeHtml(m.uom || "")}</div>
-								</div>
-							</div>`
-						)
-						.join("")
-				: `<div class="pqr-soft text-center text-muted small">${__("Belum ada Mother Label aktif yang tersedia.")}</div>`;
-
-			wrapper.html(`
-				<div class="d-flex mb-3" style="gap:8px;">
-					<input type="text" class="form-control pqr-search-input" value="${escapeHtml(search)}" placeholder="${__("Scan QR Mother atau ketik kode item / PQR-...")}" style="border-radius:10px;height:40px;">
-					<button type="button" class="btn btn-primary pqr-search-btn" style="border-radius:10px;padding:0 18px;">${__("Cari")}</button>
-				</div>
-				<div class="pqr-field-label mb-2">${__("Pilih Mother Label Aktif")}</div>
-				${listHtml}
-			`);
-
-			const input = wrapper.find(".pqr-search-input");
-			const triggerSearch = () => {
-				const q = String(input.val() || "").trim();
-				if (!q) return loadActiveList("");
-				// If exact PQR ID or QR payload, open directly; otherwise filter list.
-				if (/^PQR-/i.test(q) || /-S[0-9]+$/i.test(q)) {
-					loadMother(q);
-				} else {
-					loadActiveList(q);
-				}
-			};
-			wrapper.find(".pqr-search-btn").on("click", triggerSearch);
-			input.on("keydown", (e) => {
-				if (e.key === "Enter") {
-					e.preventDefault();
-					triggerSearch();
-				}
-			});
-			wrapper.find(".pqr-mother-row").on("click", function () {
-				loadMother(this.dataset.pick);
-			});
-			setTimeout(() => input.focus(), 100);
-		}
-
-		function renderMother() {
-			const m = currentMother;
-			if (!m) return renderPicker();
-			const pct = m.child_qty > 0 ? Math.round((m.remaining_child_qty / m.child_qty) * 100) : 0;
-			const canUnpack = m.remaining_child_qty > 0;
-			const childUom = m.child_uom || "unit";
-			unpackQty = canUnpack ? Math.max(1, Math.min(m.remaining_child_qty, unpackQty)) : 0;
-
-			const quickValues = [...new Set([1, 2, 5, m.remaining_child_qty].filter((v) => v >= 1 && v <= m.remaining_child_qty))];
-
-			const historyRows = (m.children || [])
-				.map(
-					(c) => `<tr>
-						<td class="text-center"><input type="checkbox" class="pqr-reprint-child" data-name="${escapeHtml(c.name)}"></td>
-						<td><strong>#${c.child_number}</strong></td>
-						<td><a href="/app/product-qr-serial/${encodeURIComponent(c.name)}" target="_blank">${escapeHtml(c.name)}</a></td>
-						<td class="text-muted small">${escapeHtml(c.creation?.slice(0, 16) || "")}</td>
-					</tr>`
-				)
-				.join("");
-
-			wrapper.html(`
-				${
-					!initialMotherIdentifier
-						? `<div class="mb-2"><button type="button" class="pqr-link-btn pqr-back-list">← ${__("Pilih Mother lain")}</button></div>`
-						: ""
-				}
-				<div class="pqr-card">
-					<div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:10px;">
-						<div>
-							<div style="font-size:17px;font-weight:800;">${escapeHtml(m.item_name)}</div>
-							<div class="text-muted small mt-1">
-								<strong>${escapeHtml(m.name)}</strong> · ${escapeHtml(m.uom || "Mother")} · ${escapeHtml(m.item_code)}
-								${m.batch_no ? ` · Batch <strong>${escapeHtml(m.batch_no)}</strong>` : ""}
-								${m.expiry_date ? ` · EXP <strong>${escapeHtml(formatShortDate(m.expiry_date))}</strong>` : ""}
-							</div>
-						</div>
-						<div class="d-flex align-items-center" style="gap:8px;">
-							${statusBadgeHtml(m.status)}
-							<button type="button" class="pqr-pill-btn pqr-reprint-mother">${__("Cetak Ulang Mother")}</button>
-						</div>
-					</div>
-
-					<div class="pqr-soft mt-3">
-						<div class="d-flex justify-content-between align-items-baseline flex-wrap" style="gap:8px;">
-							<div>
-								<span class="pqr-big-count">${m.remaining_child_qty}</span>
-								<span class="text-muted" style="font-size:14px;font-weight:600;"> / ${m.child_qty} ${escapeHtml(childUom)} tersisa</span>
-							</div>
-							<div class="text-muted small">
-								${__("Sudah keluar")}: <strong>${m.issued_child_qty} ${escapeHtml(childUom)}</strong>
-							</div>
-						</div>
-						<div class="progress mt-2" style="height:8px;border-radius:999px;">
-							<div class="progress-bar" role="progressbar" style="width:${pct}%"></div>
-						</div>
-					</div>
-
-					${
-						canUnpack
-							? `<div class="mt-3 pt-2">
-								<div style="font-weight:700;font-size:14px;margin-bottom:8px;">${__("Mau keluarkan berapa {0}?", [escapeHtml(childUom)])}</div>
-								<div class="d-flex align-items-center flex-wrap" style="gap:12px;">
-									<div class="pqr-stepper">
-										<button type="button" class="pqr-qty-dec">−</button>
-										<input type="number" class="pqr-unpack-qty" min="1" max="${m.remaining_child_qty}" step="1" value="${unpackQty}">
-										<button type="button" class="pqr-qty-inc">+</button>
-									</div>
-									<div class="d-flex flex-wrap" style="gap:6px;">
-										${quickValues
-											.map(
-												(v) =>
-													`<button type="button" class="pqr-pill-btn ${v === m.remaining_child_qty && v > 1 ? "primary" : ""} pqr-quick-qty" data-qty="${v}">${
-														v === m.remaining_child_qty && v > 1 ? __("Semua ({0})", [v]) : v
-													}</button>`
-											)
-											.join("")}
-									</div>
-									<button type="button" class="btn btn-primary pqr-do-unpack ml-auto" style="border-radius:10px;padding:8px 18px;font-weight:700;">
-										${__("Keluarkan & Cetak {0} Label", [unpackQty])}
-									</button>
-								</div>
-								<div class="text-muted small mt-2">${__("Hanya mencetak label untuk jumlah yang dikeluarkan sekarang. Sisa isi otomatis diperbarui.")}</div>
-							</div>`
-							: `<div class="alert alert-secondary mt-3 mb-0">${__("Isi Mother Label ini sudah habis dikeluarkan.")}</div>`
-					}
-				</div>
-
-				${
-					m.children && m.children.length
-						? `<details class="pqr-card" style="padding:12px 16px;">
-							<summary style="cursor:pointer;font-weight:700;font-size:13px;">
-								${__("Riwayat & Cetak Ulang Label Keluar")} (${m.children.length} ${escapeHtml(childUom)})
-							</summary>
-							<div class="mt-3">
-								<div class="d-flex justify-content-between align-items-center mb-2">
-									<span class="text-muted small">${__("Cetak ulang tidak mengurangi sisa Mother Label.")}</span>
-									<div>
-										<button type="button" class="btn btn-xs btn-default pqr-select-all-children">${__("Pilih Semua")}</button>
-										<button type="button" class="btn btn-xs btn-primary pqr-do-reprint-children">${__("Cetak Ulang")}</button>
-									</div>
-								</div>
-								<div class="table-responsive" style="max-height:200px;overflow:auto;">
-									<table class="table table-bordered table-sm mb-0">
-										<thead><tr><th style="width:32px;"></th><th style="width:55px;">#</th><th>Kode Label</th><th>Waktu Keluar</th></tr></thead>
-										<tbody>${historyRows}</tbody>
-									</table>
-								</div>
-							</div>
-						</details>`
-						: ""
-				}
-			`);
-
-			function syncUnpackBtn() {
-				wrapper.find(".pqr-unpack-qty").val(unpackQty);
-				wrapper.find(".pqr-do-unpack").text(__("Keluarkan & Cetak {0} Label", [unpackQty]));
-			}
-
-			wrapper.find(".pqr-back-list").on("click", () => {
-				currentMother = null;
-				loadActiveList("");
-			});
-			wrapper.find(".pqr-qty-dec").on("click", () => {
-				if (unpackQty > 1) {
-					unpackQty -= 1;
-					syncUnpackBtn();
-				}
-			});
-			wrapper.find(".pqr-qty-inc").on("click", () => {
-				if (unpackQty < m.remaining_child_qty) {
-					unpackQty += 1;
-					syncUnpackBtn();
-				}
-			});
-			wrapper.find(".pqr-unpack-qty").on("input change", function () {
-				const v = Math.round(Number(this.value) || 1);
-				unpackQty = Math.max(1, Math.min(m.remaining_child_qty, v));
-				syncUnpackBtn();
-			});
-			wrapper.find(".pqr-quick-qty").on("click", function () {
-				unpackQty = Number(this.dataset.qty);
-				syncUnpackBtn();
-			});
-
-			wrapper.find(".pqr-do-unpack").on("click", async function () {
-				const btn = $(this);
-				if (!Number.isInteger(unpackQty) || unpackQty < 1 || unpackQty > m.remaining_child_qty) {
-					frappe.msgprint(__("Masukkan jumlah antara 1 dan {0}.", [m.remaining_child_qty]));
+			fields: [
+				{
+					fieldname: "mother_serial",
+					fieldtype: "Link",
+					options: "Product QR Serial",
+					label: __("Mother Label"),
+					default: initialMotherIdentifier || "",
+					get_query: () => ({
+						filters: {
+							label_type: "Mother",
+							status: ["in", ["Sealed", "Partial"]],
+						},
+					}),
+					onchange() {
+						if (syncingSelection) return;
+						const val = dialog.get_value("mother_serial");
+						if (val) {
+							loadMother(val);
+						} else {
+							currentMother = null;
+							renderMother();
+						}
+					},
+				},
+				{ fieldtype: "Column Break" },
+				{
+					fieldname: "scan_qr",
+					fieldtype: "Data",
+					label: __("Scan QR Mother"),
+					placeholder: __("Scan QR atau ketik kode lalu tekan Enter"),
+				},
+				{ fieldtype: "Section Break", fieldname: "info_section" },
+				{ fieldname: "mother_info", fieldtype: "HTML" },
+				{ fieldtype: "Section Break", fieldname: "unpack_section", label: __("Keluarkan Isi") },
+				{
+					fieldname: "unpack_qty",
+					fieldtype: "Int",
+					label: __("Jumlah Keluar"),
+					default: 1,
+					description: __("Hanya mencetak label sejumlah yang dikeluarkan sekarang. Sisa isi otomatis berkurang."),
+				},
+				{ fieldtype: "Column Break" },
+				{
+					fieldname: "fill_remaining",
+					fieldtype: "Button",
+					label: __("Isi Semua Sisa"),
+					click() {
+						if (currentMother && currentMother.remaining_child_qty > 0) {
+							dialog.set_value("unpack_qty", currentMother.remaining_child_qty);
+						}
+					},
+				},
+				{
+					fieldname: "history_section",
+					fieldtype: "Section Break",
+					label: __("Riwayat & Cetak Ulang Label Keluar"),
+					collapsible: 1,
+				},
+				{ fieldname: "history_html", fieldtype: "HTML" },
+			],
+			secondary_action_label: __("Cetak Ulang Mother"),
+			async secondary_action() {
+				if (!currentMother) {
+					frappe.msgprint(__("Pilih atau scan Mother Label terlebih dahulu."));
 					return;
 				}
-				btn.prop("disabled", true).text(__("Memproses…"));
+				const btn = dialog.get_secondary_btn?.();
+				btn?.prop("disabled", true);
+				try {
+					const res = await frappe.call({
+						method: "product_qr.pr_labels.labels.reprint_labels",
+						args: { serial_names: [currentMother.name] },
+					});
+					await printLabels(res.message);
+				} finally {
+					btn?.prop("disabled", false);
+				}
+			},
+			primary_action_label: __("Keluarkan & Print"),
+			async primary_action() {
+				if (!currentMother) {
+					frappe.msgprint(__("Pilih atau scan Mother Label terlebih dahulu."));
+					return;
+				}
+				const qty = Math.round(Number(dialog.get_value("unpack_qty")));
+				if (!Number.isInteger(qty) || qty < 1 || qty > currentMother.remaining_child_qty) {
+					frappe.msgprint(__("Masukkan jumlah antara 1 dan {0}.", [currentMother.remaining_child_qty]));
+					return;
+				}
+				dialog.get_primary_btn().prop("disabled", true);
 				try {
 					const res = await frappe.call({
 						method: "product_qr.pr_labels.labels.unpack_mother_labels",
-						args: { mother_identifier: m.name, qty: unpackQty },
+						args: { mother_identifier: currentMother.name, qty },
 					});
 					const result = res.message;
 					currentMother = result.mother;
-					unpackQty = Math.min(1, currentMother.remaining_child_qty || 0) || 1;
 					renderMother();
 					if (typeof options.onUnpacked === "function") options.onUnpacked(result);
 					await printLabels(result);
@@ -748,68 +986,192 @@
 						message: escapeHtml(err?.message || String(err)),
 						indicator: "red",
 					});
-					btn.prop("disabled", false);
-					syncUnpackBtn();
-				}
-			});
-
-			wrapper.find(".pqr-reprint-mother").on("click", async function () {
-				const btn = $(this);
-				btn.prop("disabled", true);
-				try {
-					const res = await frappe.call({
-						method: "product_qr.pr_labels.labels.reprint_labels",
-						args: { serial_names: [m.name] },
-					});
-					await printLabels(res.message);
 				} finally {
-					btn.prop("disabled", false);
+					syncButtons();
 				}
-			});
+			},
+		});
 
-			wrapper.find(".pqr-select-all-children").on("click", () => {
-				const boxes = wrapper.find(".pqr-reprint-child");
-				const allChecked = boxes.length && boxes.filter(":checked").length === boxes.length;
-				boxes.prop("checked", !allChecked);
-			});
+		const $info = dialog.get_field("mother_info").$wrapper;
+		const $history = dialog.get_field("history_html").$wrapper;
 
-			wrapper.find(".pqr-do-reprint-children").on("click", async function () {
-				const names = wrapper
-					.find(".pqr-reprint-child:checked")
-					.map((_, el) => el.dataset.name)
-					.get();
-				if (!names.length) {
-					frappe.msgprint(__("Pilih minimal satu label untuk dicetak ulang."));
-					return;
-				}
-				const btn = $(this);
-				btn.prop("disabled", true);
-				try {
-					const res = await frappe.call({
-						method: "product_qr.pr_labels.labels.reprint_labels",
-						args: { serial_names: names },
-					});
-					await printLabels(res.message);
-				} finally {
-					btn.prop("disabled", false);
-				}
-			});
+		function syncButtons() {
+			const canUnpack = Boolean(currentMother && currentMother.remaining_child_qty > 0);
+			dialog.get_primary_btn().prop("disabled", !canUnpack);
+			dialog.get_secondary_btn?.()?.prop("disabled", !currentMother);
+			dialog.set_df_property("unpack_qty", "read_only", canUnpack ? 0 : 1);
 		}
 
+		async function loadMother(identifier) {
+			const query = String(identifier || "").trim();
+			if (!query) {
+				currentMother = null;
+				renderMother();
+				return;
+			}
+			$info.html(`<div class="text-muted small py-2">${__("Memuat data Mother Label…")}</div>`);
+			try {
+				const res = await frappe.call({
+					method: "product_qr.pr_labels.labels.get_mother_status",
+					args: { mother_identifier: query },
+				});
+				currentMother = res.message;
+				syncingSelection = true;
+				try {
+					dialog.set_value("mother_serial", currentMother.name);
+					dialog.set_value("scan_qr", "");
+					dialog.set_value("unpack_qty", Math.min(1, currentMother.remaining_child_qty || 0) || 0);
+				} finally {
+					syncingSelection = false;
+				}
+				renderMother();
+			} catch (err) {
+				currentMother = null;
+				renderMother();
+				frappe.show_alert({
+					message: escapeHtml(err?.message || __("Mother Label tidak ditemukan.")),
+					indicator: "red",
+				});
+			}
+		}
+
+		function renderMother() {
+			const m = currentMother;
+			if (!m) {
+				$info.html(
+					`<div class="text-muted small">${__("Pilih Mother Label dari kolom di atas atau scan QR Mother untuk melihat sisa isi.")}</div>`
+				);
+				$history.html(`<div class="text-muted small">${__("Belum ada Mother Label yang dipilih.")}</div>`);
+				syncButtons();
+				return;
+			}
+
+			const childUom = m.child_uom || "unit";
+			const pct = m.child_qty > 0 ? Math.round((m.remaining_child_qty / m.child_qty) * 100) : 0;
+
+			$info.html(`
+				<div class="d-flex justify-content-between align-items-start flex-wrap mb-2" style="gap:8px;">
+					<div>
+						<div><strong>${escapeHtml(m.item_name)}</strong> <span class="text-muted">(${escapeHtml(m.item_code)})</span></div>
+						<div class="text-muted small">
+							${escapeHtml(m.name)} · ${escapeHtml(m.uom || "Mother")}
+							${m.batch_no ? ` · Batch ${escapeHtml(m.batch_no)}` : ""}
+							${m.expiry_date ? ` · EXP ${escapeHtml(formatShortDate(m.expiry_date))}` : ""}
+						</div>
+					</div>
+					<div>${statusBadgeHtml(m.status)}</div>
+				</div>
+				<div class="d-flex justify-content-between small mb-1">
+					<span>${__("Sisa")}: <strong>${m.remaining_child_qty} / ${m.child_qty} ${escapeHtml(childUom)}</strong></span>
+					<span class="text-muted">${__("Sudah keluar")}: ${m.issued_child_qty} ${escapeHtml(childUom)}</span>
+				</div>
+				<div class="progress" style="height:6px;">
+					<div class="progress-bar" role="progressbar" style="width:${pct}%"></div>
+				</div>
+				${
+					m.remaining_child_qty <= 0
+						? `<div class="text-muted small mt-2">${__("Seluruh isi Mother Label ini sudah habis dikeluarkan.")}</div>`
+						: ""
+				}
+			`);
+
+			if (m.children && m.children.length) {
+				const historyRows = m.children
+					.map(
+						(c) => `<tr>
+							<td class="text-center"><input type="checkbox" class="pqr-reprint-child" data-name="${escapeHtml(c.name)}"></td>
+							<td>#${c.child_number}</td>
+							<td><a href="/app/product-qr-serial/${encodeURIComponent(c.name)}" target="_blank">${escapeHtml(c.name)}</a></td>
+							<td class="text-muted small">${escapeHtml(c.creation?.slice(0, 16) || "")}</td>
+						</tr>`
+					)
+					.join("");
+
+				$history.html(`
+					<div class="d-flex justify-content-between align-items-center mb-2">
+						<span class="text-muted small">${__("Cetak ulang tidak mengurangi sisa Mother Label.")}</span>
+						<div>
+							<button type="button" class="btn btn-xs btn-default pqr-select-all-children">${__("Pilih Semua")}</button>
+							<button type="button" class="btn btn-xs btn-default pqr-do-reprint-children ml-1">${__("Cetak Ulang Terpilih")}</button>
+						</div>
+					</div>
+					<div class="table-responsive" style="max-height:200px;overflow:auto;">
+						<table class="table table-bordered table-sm mb-0">
+							<thead>
+								<tr>
+									<th style="width:32px;"></th>
+									<th style="width:50px;">#</th>
+									<th>${__("Serial")}</th>
+									<th>${__("Waktu Keluar")}</th>
+								</tr>
+							</thead>
+							<tbody>${historyRows}</tbody>
+						</table>
+					</div>
+				`);
+
+				$history.find(".pqr-select-all-children").on("click", () => {
+					const boxes = $history.find(".pqr-reprint-child");
+					const allChecked = boxes.length && boxes.filter(":checked").length === boxes.length;
+					boxes.prop("checked", !allChecked);
+				});
+
+				$history.find(".pqr-do-reprint-children").on("click", async function () {
+					const names = $history
+						.find(".pqr-reprint-child:checked")
+						.map((_, el) => el.dataset.name)
+						.get();
+					if (!names.length) {
+						frappe.msgprint(__("Pilih minimal satu label untuk dicetak ulang."));
+						return;
+					}
+					const btn = $(this);
+					btn.prop("disabled", true);
+					try {
+						const res = await frappe.call({
+							method: "product_qr.pr_labels.labels.reprint_labels",
+							args: { serial_names: names },
+						});
+						await printLabels(res.message);
+					} finally {
+						btn.prop("disabled", false);
+					}
+				});
+			} else {
+				$history.html(`<div class="text-muted small">${__("Belum ada label isi yang dikeluarkan.")}</div>`);
+			}
+
+			syncButtons();
+		}
+
+		const scanField = dialog.get_field("scan_qr");
+		scanField?.$input?.on("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				const q = String(dialog.get_value("scan_qr") || "").trim();
+				if (q) loadMother(q);
+			}
+		});
+
+		renderMother();
 		dialog.show();
 		if (initialMotherIdentifier) {
 			loadMother(initialMotherIdentifier);
-		} else {
-			loadActiveList("");
 		}
 		return dialog;
 	}
 
 	window.product_qr_printer = {
-		version: "20261204-3",
+		version: "20261211-1",
 		ensureStyles,
 		printLabels,
 		openMotherUnpackDialog,
+		openPrinterSettingsDialog,
+		buildZplJobsForGroup,
+		buildBrowserHtml,
+		encodeCode128,
+		code128Svg,
+		normalizeLayouts,
 		formatShortDate,
 		formatNumber,
 		statusBadgeHtml,

@@ -1,0 +1,317 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_unit",
+  "unit_media_section",
+  "unit_width_mm",
+  "unit_height_mm",
+  "unit_columns",
+  "column_break_unit_media",
+  "unit_gap_mm",
+  "unit_dpi",
+  "unit_margin_mm",
+  "unit_content_section",
+  "unit_code_format",
+  "unit_qr_size_mm",
+  "unit_qr_x_mm",
+  "unit_qr_y_mm",
+  "column_break_unit_text",
+  "unit_text_x_mm",
+  "unit_text_y_mm",
+  "unit_product_font_pt",
+  "unit_detail_font_pt",
+  "unit_footer",
+  "tab_mother",
+  "mother_media_section",
+  "mother_width_mm",
+  "mother_height_mm",
+  "mother_columns",
+  "column_break_mother_media",
+  "mother_gap_mm",
+  "mother_dpi",
+  "mother_margin_mm",
+  "mother_content_section",
+  "mother_qr_size_mm",
+  "mother_qr_x_mm",
+  "mother_qr_y_mm",
+  "column_break_mother_text",
+  "mother_text_x_mm",
+  "mother_text_y_mm",
+  "mother_product_font_pt",
+  "mother_detail_font_pt",
+  "mother_footer"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_unit",
+   "fieldtype": "Tab Break",
+   "label": "Label Satuan"
+  },
+  {
+   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk label satuan (PR / isi Mother).",
+   "fieldname": "unit_media_section",
+   "fieldtype": "Section Break",
+   "label": "Ukuran & Media — Label Satuan"
+  },
+  {
+   "default": "50",
+   "fieldname": "unit_width_mm",
+   "fieldtype": "Float",
+   "label": "Lebar 1 Label (mm)",
+   "reqd": 1
+  },
+  {
+   "default": "20",
+   "fieldname": "unit_height_mm",
+   "fieldtype": "Float",
+   "label": "Tinggi Label (mm)",
+   "reqd": 1
+  },
+  {
+   "default": "2",
+   "fieldname": "unit_columns",
+   "fieldtype": "Int",
+   "label": "Jumlah Kolom (Line)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_unit_media",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_gap_mm",
+   "fieldtype": "Float",
+   "label": "Jarak Antarkolom (mm)"
+  },
+  {
+   "default": "203",
+   "fieldname": "unit_dpi",
+   "fieldtype": "Select",
+   "label": "Resolusi Printer (DPI)",
+   "options": "203\n300\n600",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_margin_mm",
+   "fieldtype": "Float",
+   "label": "Margin Tambahan (mm)"
+  },
+  {
+   "description": "Geser 0 mempertahankan posisi default. Nilai negatif = kiri/atas, positif = kanan/bawah.",
+   "fieldname": "unit_content_section",
+   "fieldtype": "Section Break",
+   "label": "Format & Posisi Kode — Label Satuan"
+  },
+  {
+   "default": "Barcode 1D (Code 128)",
+   "fieldname": "unit_code_format",
+   "fieldtype": "Select",
+   "label": "Format Kode",
+   "options": "Barcode 1D (Code 128)\nQR Code",
+   "reqd": 1
+  },
+  {
+   "default": "16",
+   "description": "Untuk QR Code: ukuran QR (mm). Untuk Barcode 1D: tinggi batang barcode otomatis menyesuaikan tinggi stiker.",
+   "fieldname": "unit_qr_size_mm",
+   "fieldtype": "Float",
+   "label": "Ukuran Kode Acuan (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_qr_x_mm",
+   "fieldtype": "Float",
+   "label": "Geser QR Horizontal (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_qr_y_mm",
+   "fieldtype": "Float",
+   "label": "Geser QR Vertikal (mm)"
+  },
+  {
+   "fieldname": "column_break_unit_text",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_text_x_mm",
+   "fieldtype": "Float",
+   "label": "Geser Teks Horizontal (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_text_y_mm",
+   "fieldtype": "Float",
+   "label": "Geser Teks Vertikal (mm)"
+  },
+  {
+   "default": "9.22",
+   "fieldname": "unit_product_font_pt",
+   "fieldtype": "Float",
+   "label": "Ukuran Nama Produk (pt)"
+  },
+  {
+   "default": "7.45",
+   "fieldname": "unit_detail_font_pt",
+   "fieldtype": "Float",
+   "label": "Ukuran Teks Detail (pt)"
+  },
+  {
+   "fieldname": "unit_footer",
+   "fieldtype": "Data",
+   "label": "Footer Tambahan (opsional)",
+   "length": 100
+  },
+  {
+   "fieldname": "tab_mother",
+   "fieldtype": "Tab Break",
+   "label": "Label Mother"
+  },
+  {
+   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk kemasan induk (Mother Label).",
+   "fieldname": "mother_media_section",
+   "fieldtype": "Section Break",
+   "label": "Ukuran & Media — Label Mother"
+  },
+  {
+   "default": "60",
+   "fieldname": "mother_width_mm",
+   "fieldtype": "Float",
+   "label": "Lebar 1 Label (mm)",
+   "reqd": 1
+  },
+  {
+   "default": "40",
+   "fieldname": "mother_height_mm",
+   "fieldtype": "Float",
+   "label": "Tinggi Label (mm)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "mother_columns",
+   "fieldtype": "Int",
+   "label": "Jumlah Kolom (Line)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_mother_media",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "mother_gap_mm",
+   "fieldtype": "Float",
+   "label": "Jarak Antarkolom (mm)"
+  },
+  {
+   "default": "203",
+   "fieldname": "mother_dpi",
+   "fieldtype": "Select",
+   "label": "Resolusi Printer (DPI)",
+   "options": "203\n300\n600",
+   "reqd": 1
+  },
+  {
+   "default": "2",
+   "fieldname": "mother_margin_mm",
+   "fieldtype": "Float",
+   "label": "Margin Tambahan (mm)"
+  },
+  {
+   "description": "Layout horizontal seperti label produksi (QR besar di kiri, info Mother, nama produk, ISI, SKU, Batch, RCP, EXP di kanan).",
+   "fieldname": "mother_content_section",
+   "fieldtype": "Section Break",
+   "label": "Posisi QR & Teks — Label Mother"
+  },
+  {
+   "default": "22",
+   "fieldname": "mother_qr_size_mm",
+   "fieldtype": "Float",
+   "label": "Ukuran QR Acuan (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "mother_qr_x_mm",
+   "fieldtype": "Float",
+   "label": "Geser QR Horizontal (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "mother_qr_y_mm",
+   "fieldtype": "Float",
+   "label": "Geser QR Vertikal (mm)"
+  },
+  {
+   "fieldname": "column_break_mother_text",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "mother_text_x_mm",
+   "fieldtype": "Float",
+   "label": "Geser Teks Horizontal (mm)"
+  },
+  {
+   "default": "0",
+   "fieldname": "mother_text_y_mm",
+   "fieldtype": "Float",
+   "label": "Geser Teks Vertikal (mm)"
+  },
+  {
+   "default": "10.5",
+   "fieldname": "mother_product_font_pt",
+   "fieldtype": "Float",
+   "label": "Ukuran Nama Produk (pt)"
+  },
+  {
+   "default": "8",
+   "fieldname": "mother_detail_font_pt",
+   "fieldtype": "Float",
+   "label": "Ukuran Teks Detail (pt)"
+  },
+  {
+   "fieldname": "mother_footer",
+   "fieldtype": "Data",
+   "label": "Footer Tambahan (opsional)",
+   "length": 100
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-09 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Product QR",
+ "name": "Product QR Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Stock Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Stock User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

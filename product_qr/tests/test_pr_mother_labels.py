@@ -269,3 +269,129 @@ class TestPRMotherPartialUnpack(TestCase):
 			padding.PKCS1v15(),
 			hashes.SHA512(),
 		)
+
+	def test_layout_settings_defaults_and_synthetic_test_payloads(self):
+		layouts = pr_labels.get_label_layouts()
+		self.assertEqual(layouts["unit"]["width_mm"], 50.0)
+		self.assertEqual(layouts["unit"]["height_mm"], 20.0)
+		self.assertEqual(layouts["unit"]["columns"], 2)
+		self.assertEqual(layouts["mother"]["width_mm"], 60.0)
+		self.assertEqual(layouts["mother"]["height_mm"], 40.0)
+		self.assertEqual(layouts["mother"]["columns"], 1)
+
+		before_serials = frappe.db.count("Product QR Serial")
+		unit_test = pr_labels.get_test_label_payload("Unit")
+		mother_test = pr_labels.get_test_label_payload("Mother")
+		self.assertEqual(unit_test["label_count"], 2)
+		self.assertEqual(mother_test["label_count"], 1)
+		self.assertEqual(mother_test["labels"][0]["label_type"], "Mother")
+		self.assertTrue(mother_test["labels"][0]["qr_svg_base64"])
+		# TEST payloads must never allocate real Product QR Serial records
+		self.assertEqual(frappe.db.count("Product QR Serial"), before_serials)
+
+	def test_item_barcode_label_payload(self):
+		item = frappe.get_doc("Item", self.item_code)
+		code = f"BC-{self.item_code}"
+		item.append("barcodes", {"barcode": code, "uom": self.uom_slop})
+		item.save(ignore_permissions=True)
+
+		before_serials = frappe.db.count("Product QR Serial")
+		res = pr_labels.get_item_barcode_label_payload(self.item_code, code, qty=3)
+		self.assertEqual(res["source"], "Item Barcode")
+		self.assertEqual(res["label_count"], 3)
+		self.assertEqual(len(res["labels"]), 3)
+		self.assertTrue(all(lbl["qr_value"] == code and lbl["is_static_barcode"] for lbl in res["labels"]))
+		self.assertTrue(all(lbl["qr_svg_base64"] for lbl in res["labels"]))
+		self.assertEqual(res["labels"][0]["uom"], self.uom_slop)
+		# Static barcode printing must not create Product QR Serial rows
+		self.assertEqual(frappe.db.count("Product QR Serial"), before_serials)
+
+		# Reject unregistered barcode
+		with self.assertRaises(frappe.ValidationError):
+			pr_labels.get_item_barcode_label_payload(self.item_code, "NOT-IN-ITEM-BARCODES", qty=1)
+
+	def test_purchase_receipt_item_barcode_mode_and_optional_expiry(self):
+		item = frappe.get_doc("Item", self.item_code)
+		code_pcs = f"BC-PCS-{self.item_code}"
+		code_slop = f"BC-SLOP-{self.item_code}"
+		item.append("barcodes", {"barcode": code_pcs, "uom": self.uom_pcs})
+		item.append("barcodes", {"barcode": code_slop, "uom": self.uom_slop})
+		item.save(ignore_permissions=True)
+
+		# PR label data must expose all Item Barcodes entries
+		data = pr_labels.get_purchase_receipt_label_data(self.pr.name)
+		row_info = data["items"][0]
+		self.assertEqual(
+			[(b["barcode"], b["uom"]) for b in row_info["barcodes"]],
+			[(code_pcs, self.uom_pcs), (code_slop, self.uom_slop)],
+		)
+
+		# Issue static Item Barcode labels from PR: 0 Product QR Serial rows created & quota unchanged
+		before_serials = frappe.db.count("Product QR Serial", {"item_code": self.item_code})
+		res = pr_labels.issue_purchase_receipt_labels(
+			self.pr.name,
+			[
+				{
+					"row": self.pr_row.name,
+					"label_type": "Item Barcode",
+					"label_count": 4,
+					"barcode": code_slop,
+				}
+			],
+		)
+		self.assertEqual(res["label_count"], 4)
+		self.assertEqual(len(res["labels"]), 4)
+		self.assertTrue(all(lbl["is_static_barcode"] and lbl["qr_value"] == code_slop for lbl in res["labels"]))
+		self.assertTrue(all(lbl["uom"] == self.uom_slop and lbl["conversion_factor"] == 10.0 for lbl in res["labels"]))
+		self.assertTrue(
+			all(
+				lbl["receipt_date"] == row_info["receipt_date"]
+				and lbl["expiry_date"] == row_info["expiry_date"]
+				for lbl in res["labels"]
+			)
+		)
+		self.assertEqual(frappe.db.count("Product QR Serial", {"item_code": self.item_code}), before_serials)
+		self.assertEqual(
+			pr_labels.get_purchase_receipt_label_data(self.pr.name)["items"][0]["remaining_stock_qty"],
+			230.0,
+		)
+
+		# Reject barcode not belonging to this PR row's Item
+		with self.assertRaises(frappe.ValidationError):
+			pr_labels.issue_purchase_receipt_labels(
+				self.pr.name,
+				[
+					{
+						"row": self.pr_row.name,
+						"label_type": "Item Barcode",
+						"label_count": 1,
+						"barcode": "UNKNOWN-BC-999",
+					}
+				],
+			)
+
+		# Mixed issuance: Item Barcode + Mother Label without explicit expiry_date (non-food friendly)
+		mixed = pr_labels.issue_purchase_receipt_labels(
+			self.pr.name,
+			[
+				{
+					"row": self.pr_row.name,
+					"label_type": "Item Barcode",
+					"label_count": 2,
+					"barcode": code_pcs,
+				},
+				{
+					"row": self.pr_row.name,
+					"label_type": "Mother",
+					"label_count": 1,
+					"uom": self.uom_ctn,
+					"child_uom": self.uom_slop,
+					"child_qty": 10,
+					"child_conversion_factor": 10,
+				},
+			],
+		)
+		self.assertEqual(mixed["label_count"], 3)
+		self.assertEqual(sum(1 for l in mixed["labels"] if l.get("is_static_barcode")), 2)
+		self.assertEqual(sum(1 for l in mixed["labels"] if l.get("label_type") == "Mother"), 1)
+		self.assertEqual(frappe.db.count("Product QR Serial", {"item_code": self.item_code}), before_serials + 1)

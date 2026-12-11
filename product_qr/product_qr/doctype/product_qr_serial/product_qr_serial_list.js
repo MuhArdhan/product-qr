@@ -18,7 +18,7 @@ frappe.listview_settings["Product QR Serial"] = {
 	},
 	onload(listview) {
 		function withPrinter(callback) {
-			const v = "20261204-3";
+			const v = "20261211-1";
 			if (window.product_qr_printer && window.product_qr_printer.version === v) {
 				callback(window.product_qr_printer);
 				return;
@@ -38,6 +38,19 @@ frappe.listview_settings["Product QR Serial"] = {
 					);
 				})
 				.addClass("btn-primary");
+
+			listview.page.add_inner_button(
+				__("Atur Printer Komputer Ini"),
+				() => withPrinter((printer) => printer.openPrinterSettingsDialog()),
+				__("Pengaturan")
+			);
+			if (frappe.model.can_read("Product QR Settings")) {
+				listview.page.add_inner_button(
+					__("Layout & Ukuran Label"),
+					() => frappe.set_route("Form", "Product QR Settings"),
+					__("Pengaturan")
+				);
+			}
 		}
 
 		if (!frappe.model.can_create("Product QR Serial")) return;

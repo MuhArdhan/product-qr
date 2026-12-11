@@ -15,6 +15,9 @@ from pyqrcode import create as create_qr
 from product_qr.product_qr.doctype.product_qr_serial.product_qr_serial import (
 	allow_mother_state_update,
 )
+from product_qr.product_qr.doctype.product_qr_settings.product_qr_settings import (
+	get_normalized_layouts,
+)
 
 SERIAL_DOCTYPE = "Product QR Serial"
 PR_MAPPING_DOCTYPE = "Purchase Receipt QR Label"
@@ -105,12 +108,22 @@ def _item_uoms(item_code, extra_uom=None, extra_factor=None):
 		or item.get("custom_default_uom")
 		or item.stock_uom
 	)
+	barcodes = [
+		{
+			"barcode": (b.barcode or "").strip(),
+			"barcode_type": b.barcode_type or "",
+			"uom": b.uom or "",
+		}
+		for b in (item.barcodes or [])
+		if (b.barcode or "").strip()
+	]
 	return {
 		"item_name": item.item_name or item.name,
 		"stock_uom": item.stock_uom,
 		"shelf_life_in_days": cint(item.shelf_life_in_days),
 		"default_inventory_uom": default_uom,
 		"available_uoms": uoms,
+		"barcodes": barcodes,
 	}
 
 
@@ -316,6 +329,7 @@ def _row_summary(pr, row):
 		"stock_qty": flt(stock_qty, 6),
 		"default_inventory_uom": meta["default_inventory_uom"],
 		"available_uoms": meta["available_uoms"],
+		"barcodes": meta["barcodes"],
 		"allocated_stock_qty": allocated_stock_qty,
 		"remaining_stock_qty": remaining_stock_qty,
 		"existing_labels": existing_labels,
@@ -348,10 +362,8 @@ def get_purchase_receipt_label_data(purchase_receipt_name):
 
 @frappe.whitelist(methods=["POST"])
 def issue_purchase_receipt_labels(purchase_receipt_name, plans):
-	"""Issue Mother and/or Unit Product QR Serials for submitted PR rows within stock_qty."""
+	"""Issue Item Barcode (static), Mother, and/or Unit labels for submitted PR rows."""
 	pr = _get_submitted_pr(purchase_receipt_name)
-	if not frappe.has_permission(SERIAL_DOCTYPE, "create"):
-		frappe.throw(_("Tidak ada izin membuat Product QR Serial."), frappe.PermissionError)
 
 	if isinstance(plans, str):
 		try:
@@ -360,6 +372,14 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 			frappe.throw(_("Daftar rencana kemasan label tidak valid."))
 	if not isinstance(plans, list) or not plans:
 		frappe.throw(_("Tambahkan minimal satu rencana label untuk dicetak."))
+
+	needs_serial_create = any(
+		str((plan or {}).get("label_type") or "Unit").strip() in ("Unit", "Mother")
+		for plan in plans
+		if isinstance(plan, dict)
+	)
+	if needs_serial_create and not frappe.has_permission(SERIAL_DOCTYPE, "create"):
+		frappe.throw(_("Tidak ada izin membuat Product QR Serial."), frappe.PermissionError)
 
 	# Serialize concurrent issuance for this Purchase Receipt.
 	frappe.db.get_value("Purchase Receipt", pr.name, "name", for_update=True)
@@ -378,15 +398,56 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 		summary = summaries[row.name]
 
 		label_type = str(plan.get("label_type") or "Unit").strip()
-		if label_type not in ("Unit", "Mother"):
-			frappe.throw(_("Jenis label baris #{0} harus Unit atau Mother.").format(index))
+		if label_type not in ("Unit", "Mother", "Item Barcode"):
+			frappe.throw(_("Jenis label baris #{0} harus Barcode Item, Unit, atau Mother.").format(index))
+
+		if label_type == "Item Barcode":
+			label_count = _parse_positive_int(plan.get("label_count"), _("Jumlah label baris #{0}").format(index), maximum=500)
+			barcode_str = str(plan.get("barcode") or "").strip()
+			matched = next((b for b in summary["barcodes"] if b["barcode"] == barcode_str), None)
+			if not matched:
+				frappe.throw(
+					_("Barcode {0} pada baris #{1} tidak ditemukan di tabel Barcodes Item {2}.").format(
+						barcode_str or "-", index, summary["sku"]
+					)
+				)
+			uom = frappe.db.get_value("UOM", str(plan.get("uom") or matched["uom"] or "").strip(), "name") if (plan.get("uom") or matched["uom"]) else None
+			cf = None
+			if uom:
+				hit = next((u for u in summary["available_uoms"] if u["uom"] == uom), None)
+				cf = hit["conversion_factor"] if hit else None
+			expiry_date = _parse_iso_date(
+				plan.get("expiry_date") if plan.get("expiry_date") not in (None, "") else summary["expiry_date"],
+				_("Tanggal EXP baris #{0}").format(index),
+				required=False,
+			)
+			total_labels += label_count
+			if total_labels > MAX_LABELS:
+				frappe.throw(_("Total jumlah label melebihi batas {0} dalam satu cetakan.").format(MAX_LABELS))
+			validated_plans.append(
+				{
+					"row": row,
+					"summary": summary,
+					"label_type": "Item Barcode",
+					"label_count": label_count,
+					"barcode": barcode_str,
+					"uom": uom,
+					"conversion_factor": cf,
+					"expiry_date": expiry_date,
+				}
+			)
+			continue
 
 		label_count = _parse_positive_int(plan.get("label_count"), _("Jumlah label baris #{0}").format(index))
 		uom = frappe.db.get_value("UOM", str(plan.get("uom") or "").strip(), "name")
 		if not uom:
 			frappe.throw(_("UOM label baris #{0} tidak valid.").format(index))
 
-		expiry_date = _parse_iso_date(plan.get("expiry_date") or summary["expiry_date"], _("Tanggal EXP baris #{0}").format(index), required=True)
+		expiry_date = _parse_iso_date(
+			plan.get("expiry_date") if plan.get("expiry_date") not in (None, "") else summary["expiry_date"],
+			_("Tanggal EXP baris #{0}").format(index),
+			required=False,
+		)
 
 		if label_type == "Mother":
 			child_uom = frappe.db.get_value("UOM", str(plan.get("child_uom") or "").strip(), "name")
@@ -441,6 +502,31 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 	issued_labels = []
 	for plan in validated_plans:
 		summary = plan["summary"]
+		if plan["label_type"] == "Item Barcode":
+			svg_b64 = _qr_svg_base64(plan["barcode"])
+			base_label = {
+				"name": summary["sku"],
+				"sku": summary["sku"],
+				"item_name": summary["item_name"],
+				"item_name_prefix": summary["item_name_prefix"],
+				"item_name_main": summary["item_name_main"],
+				"stock_uom": summary["stock_uom"],
+				"batch_no": summary["batch_no"],
+				"serial_no": plan["barcode"],
+				"qr_value": plan["barcode"],
+				"qr_svg_base64": svg_b64,
+				"label_type": "Unit",
+				"status": "Active",
+				"uom": plan["uom"],
+				"conversion_factor": plan["conversion_factor"],
+				"is_static_barcode": True,
+				"receipt_date": summary["receipt_date"],
+				"expiry_date": plan["expiry_date"],
+			}
+			for _idx in range(plan["label_count"]):
+				issued_labels.append(dict(base_label))
+			continue
+
 		item_meta = {"item_name": summary["item_name"], "stock_uom": summary["stock_uom"]}
 		for _idx in range(plan["label_count"]):
 			doc = frappe.get_doc(
@@ -468,6 +554,7 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 		"source": "Purchase Receipt",
 		"purchase_receipt": pr.name,
 		"label_count": len(issued_labels),
+		"layouts": get_normalized_layouts(),
 		"labels": issued_labels,
 	}
 
@@ -529,6 +616,7 @@ def create_mother_labels(
 	return {
 		"source": "Manual Mother",
 		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
 		"labels": labels,
 	}
 
@@ -742,6 +830,7 @@ def unpack_mother_labels(mother_identifier, qty):
 		"source": "Mother Unpack",
 		"mother": _mother_snapshot(mother),
 		"label_count": len(new_labels),
+		"layouts": get_normalized_layouts(),
 		"labels": new_labels,
 	}
 
@@ -777,5 +866,149 @@ def reprint_labels(serial_names):
 	return {
 		"source": "Reprint",
 		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
+		"labels": labels,
+	}
+
+
+@frappe.whitelist()
+def get_label_layouts():
+	"""Return server-side normalized Unit and Mother layout settings."""
+	if not frappe.has_permission(SERIAL_DOCTYPE, "read"):
+		frappe.throw(_("Tidak ada izin membaca pengaturan label Product QR."), frappe.PermissionError)
+	return get_normalized_layouts()
+
+
+@frappe.whitelist()
+def get_test_label_payload(kind="Unit"):
+	"""Return synthetic TEST label payload (never allocates any Product QR Serial)."""
+	if not frappe.has_permission(SERIAL_DOCTYPE, "read"):
+		frappe.throw(_("Tidak ada izin menguji cetak label Product QR."), frappe.PermissionError)
+	kind = str(kind or "Unit").strip()
+	if kind not in ("Unit", "Mother"):
+		frappe.throw(_("Jenis TEST label harus Unit atau Mother."))
+	today_iso = str(getdate())
+	exp_iso = str(add_days(getdate(), 30))
+	if kind == "Mother":
+		qr_value = "TEST-MOTHER-NOT-A-PRODUCTION-SERIAL"
+		labels = [
+			{
+				"name": "TEST-MOTHER",
+				"sku": "SKU-TEST-001",
+				"item_name": "Contoh Barang Kemasan Besar",
+				"item_name_prefix": "",
+				"item_name_main": "Contoh Barang Kemasan Besar",
+				"stock_uom": "Pcs",
+				"batch_no": "BATCH-TEST-01",
+				"serial_no": "TEST-M01",
+				"qr_value": qr_value,
+				"qr_svg_base64": _qr_svg_base64(qr_value),
+				"label_type": "Mother",
+				"status": "Sealed",
+				"uom": "Kemasan",
+				"conversion_factor": 100.0,
+				"child_uom": "Pack",
+				"child_qty": 10,
+				"child_conversion_factor": 10.0,
+				"issued_child_qty": 0,
+				"remaining_child_qty": 10,
+				"parent_serial": None,
+				"child_number": None,
+				"receipt_date": today_iso,
+				"expiry_date": exp_iso,
+			}
+		]
+	else:
+		labels = []
+		for idx in (1, 2):
+			qr_value = f"TEST-UNIT-NOT-A-PRODUCTION-SERIAL-{idx}"
+			labels.append(
+				{
+					"name": f"TEST-UNIT-{idx}",
+					"sku": "SKU-TEST-001",
+					"item_name": "Contoh Barang Satuan",
+					"item_name_prefix": "",
+					"item_name_main": "Contoh Barang Satuan",
+					"stock_uom": "Pcs",
+					"batch_no": "BATCH-TEST-01",
+					"serial_no": f"TEST-0{idx}",
+					"qr_value": qr_value,
+					"qr_svg_base64": _qr_svg_base64(qr_value),
+					"label_type": "Unit",
+					"status": "Active",
+					"uom": "Pack",
+					"conversion_factor": 10.0,
+					"child_uom": None,
+					"child_qty": None,
+					"child_conversion_factor": None,
+					"issued_child_qty": None,
+					"remaining_child_qty": None,
+					"parent_serial": None,
+					"child_number": idx,
+					"receipt_date": today_iso,
+					"expiry_date": exp_iso,
+				}
+			)
+	return {
+		"source": "Test Print",
+		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
+		"labels": labels,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def get_item_barcode_label_payload(item_code, barcode, qty=1):
+	"""Return static QR label payload directly from an Item's native Barcodes table (no serial writes)."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Silakan masuk untuk mencetak label."), frappe.PermissionError)
+	if not item_code or not frappe.db.exists("Item", item_code):
+		frappe.throw(_("Item {0} tidak ditemukan.").format(item_code or ""))
+	item = frappe.get_doc("Item", item_code)
+	item.check_permission("read")
+
+	barcode_str = str(barcode or "").strip()
+	if not barcode_str:
+		frappe.throw(_("Pilih barcode dari tabel Barcodes terlebih dahulu."))
+	matched = next((row for row in (item.barcodes or []) if (row.barcode or "").strip() == barcode_str), None)
+	if not matched:
+		frappe.throw(_("Barcode {0} tidak ditemukan pada tabel Barcodes Item {1}.").format(barcode_str, item.name))
+
+	count = _parse_positive_int(qty, _("Jumlah label"), maximum=500)
+	meta = _item_uoms(item.name)
+	uom = matched.uom or None
+	cf = None
+	if uom:
+		hit = next((u for u in meta["available_uoms"] if u["uom"] == uom), None)
+		cf = hit["conversion_factor"] if hit else None
+
+	prefix, main = _split_dough_name(item.item_name or item.name)
+	svg_b64 = _qr_svg_base64(barcode_str)
+	base_label = {
+		"name": item.name,
+		"sku": item.name,
+		"item_name": item.item_name or item.name,
+		"item_name_prefix": prefix,
+		"item_name_main": main,
+		"stock_uom": item.stock_uom,
+		"batch_no": None,
+		"serial_no": barcode_str,
+		"qr_value": barcode_str,
+		"qr_svg_base64": svg_b64,
+		"label_type": "Unit",
+		"status": "Active",
+		"uom": uom,
+		"conversion_factor": cf,
+		"is_static_barcode": True,
+		"receipt_date": None,
+		"expiry_date": None,
+	}
+	labels = [dict(base_label) for _idx in range(count)]
+	return {
+		"source": "Item Barcode",
+		"item_code": item.name,
+		"barcode": barcode_str,
+		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
 		"labels": labels,
 	}

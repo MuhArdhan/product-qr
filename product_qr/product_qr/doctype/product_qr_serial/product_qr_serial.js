@@ -1,5 +1,5 @@
 function with_pqr_printer(callback) {
-	const v = "20261204-3";
+	const v = "20261211-1";
 	if (window.product_qr_printer && window.product_qr_printer.version === v) {
 		callback(window.product_qr_printer);
 		return;
