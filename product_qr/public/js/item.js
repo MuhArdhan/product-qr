@@ -1,5 +1,5 @@
 /* Print Unit (Barcodes) or Mother labels from native Item form using ERPNext Dialog style */
-const PQR_ITEM_PRINTER_VERSION = "20261211-1";
+const PQR_ITEM_PRINTER_VERSION = "20261211-2";
 
 function with_item_label_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_ITEM_PRINTER_VERSION) {

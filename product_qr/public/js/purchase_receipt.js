@@ -1,7 +1,7 @@
 /* Native ERPNext Purchase Receipt label printing dialog supporting Item Barcodes, QR Serial, and Mother Label */
 window.__product_qr_handles_pr_labels = true;
 
-const PQR_PRINTER_VERSION = "20261211-1";
+const PQR_PRINTER_VERSION = "20261211-2";
 
 function with_product_qr_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_PRINTER_VERSION) {
@@ -23,25 +23,18 @@ frappe.ui.form.on("Purchase Receipt", {
 		frm.add_custom_button(
 			__("Print Label"),
 			() => with_product_qr_printer(() => open_pr_label_dialog(frm)),
-			__("Label QR")
+			__("Label")
 		);
-		if (frappe.model.can_read("Product QR Serial")) {
-			frm.add_custom_button(
-				__("Buka Mother Label"),
-				() => with_product_qr_printer((printer) => printer.openMotherUnpackDialog("")),
-				__("Label QR")
-			);
-		}
 		frm.add_custom_button(
 			__("Atur Printer Komputer Ini"),
 			() => with_product_qr_printer((printer) => printer.openPrinterSettingsDialog()),
-			__("Label QR")
+			__("Label")
 		);
 		if (frappe.model.can_read("Product QR Settings")) {
 			frm.add_custom_button(
 				__("Pengaturan Layout Label"),
 				() => frappe.set_route("Form", "Product QR Settings"),
-				__("Label QR")
+				__("Label")
 			);
 		}
 	},
@@ -163,14 +156,7 @@ function show_pr_label_dialog(frm, data) {
 
 		let mode = forcedMode;
 		if (!mode) {
-			if (hasBarcodes) {
-				mode = MODE_BARCODE;
-			} else {
-				const desc = sortedUomsDesc(item);
-				const fit = desc.find((u) => Number(u.conversion_factor) <= rem + 1e-6);
-				const hasSmaller = fit && smallerItemUoms(item, fit.uom, fit.conversion_factor).length > 0;
-				mode = hasSmaller ? MODE_MOTHER : MODE_UNIT;
-			}
+			mode = hasBarcodes ? MODE_BARCODE : MODE_MOTHER;
 		}
 
 		const row = {
@@ -277,7 +263,7 @@ function show_pr_label_dialog(frm, data) {
 			label: __("Item"),
 			options: itemKeyOptions.join("\n"),
 			in_list_view: 1,
-			columns: 3,
+			columns: 2,
 			reqd: 1,
 			onchange() {
 				const doc = this.doc;
@@ -297,13 +283,14 @@ function show_pr_label_dialog(frm, data) {
 					"child_conversion_factor",
 					"item_info",
 				]);
+				updateQuotaSummary();
 			},
 		},
 		{
 			fieldname: "label_mode",
 			fieldtype: "Select",
 			label: __("Mode"),
-			options: [MODE_BARCODE, MODE_UNIT, MODE_MOTHER].join("\n"),
+			options: [MODE_BARCODE, MODE_MOTHER].join("\n"),
 			default: MODE_BARCODE,
 			in_list_view: 1,
 			columns: 2,
@@ -315,7 +302,7 @@ function show_pr_label_dialog(frm, data) {
 				if (doc.label_mode === MODE_BARCODE && !(item.barcodes || []).length) {
 					frappe.show_alert({
 						message: __(
-							"Item {0} belum memiliki barcode di tabel Barcodes. Gunakan QR Serial atau Mother Label.",
+							"Item {0} belum memiliki barcode di tabel Barcodes. Gunakan Mother Label.",
 							[escape(item.sku)]
 						),
 						indicator: "orange",
@@ -331,29 +318,7 @@ function show_pr_label_dialog(frm, data) {
 					"child_qty",
 					"child_conversion_factor",
 				]);
-			},
-		},
-		{
-			fieldname: "barcode",
-			fieldtype: "Select",
-			label: __("Barcode Item"),
-			options: barcodeOptions,
-			in_list_view: 1,
-			columns: 2,
-			depends_on: `eval:doc.label_mode=='${MODE_BARCODE}'`,
-			onchange() {
-				const doc = this.doc;
-				const item = itemByKey[doc.item_key];
-				if (!item || !doc.barcode) return;
-				const matched = (item.barcodes || []).find((b) => b.barcode === doc.barcode);
-				if (matched && matched.uom) {
-					doc.uom = matched.uom;
-					const cf = itemUomFactor(item, matched.uom);
-					if (cf && cf > 0) {
-						doc.label_count = Math.max(1, Math.min(500, Math.round(item.stock_qty / cf) || 1));
-					}
-					refreshRowFields(this.grid_row, ["uom", "label_count"]);
-				}
+				updateQuotaSummary();
 			},
 		},
 		{
@@ -373,6 +338,7 @@ function show_pr_label_dialog(frm, data) {
 						doc.barcode = matched.barcode;
 						refreshRowFields(this.grid_row, ["barcode"]);
 					}
+					updateQuotaSummary();
 					return;
 				}
 				const knownCf = itemUomFactor(item, doc.uom);
@@ -383,17 +349,74 @@ function show_pr_label_dialog(frm, data) {
 						doc.child_conversion_factor = child.conversion_factor;
 						doc.child_qty = Math.max(1, Math.round(knownCf / (child.conversion_factor || 1)));
 						doc.conversion_factor = doc.child_qty * doc.child_conversion_factor;
+						const rem = Number(item.remaining_stock_qty) || 0;
+						if (rem >= doc.conversion_factor - 1e-6) {
+							doc.label_count = Math.max(1, Math.floor((rem + 1e-6) / doc.conversion_factor));
+						}
 						refreshRowFields(this.grid_row, [
 							"child_uom",
 							"child_qty",
 							"child_conversion_factor",
 							"conversion_factor",
+							"label_count",
 						]);
 					}
 				} else if (knownCf && knownCf > 0) {
 					doc.conversion_factor = knownCf;
 					refreshRowFields(this.grid_row, ["conversion_factor"]);
 				}
+				updateQuotaSummary();
+			},
+		},
+		{
+			fieldname: "child_qty",
+			fieldtype: "Int",
+			label: __("Isi"),
+			default: 1,
+			in_list_view: 1,
+			columns: 1,
+			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
+			onchange() {
+				const doc = this.doc;
+				const item = itemByKey[doc.item_key];
+				if (!item || doc.label_mode !== MODE_MOTHER) return;
+				const qty = Math.max(1, Math.round(Number(doc.child_qty) || 1));
+				const childCf = Number(doc.child_conversion_factor) > 0 ? Number(doc.child_conversion_factor) : 1;
+				doc.child_qty = qty;
+				doc.conversion_factor = qty * childCf;
+				const rem = Number(item.remaining_stock_qty) || 0;
+				if (rem >= doc.conversion_factor - 1e-6) {
+					doc.label_count = Math.max(1, Math.floor((rem + 1e-6) / doc.conversion_factor));
+				}
+				refreshRowFields(this.grid_row, ["conversion_factor", "label_count"]);
+				updateQuotaSummary();
+			},
+		},
+		{
+			fieldname: "child_uom",
+			fieldtype: "Link",
+			options: "UOM",
+			label: __("UOM Isi"),
+			in_list_view: 1,
+			columns: 1,
+			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
+			onchange() {
+				const doc = this.doc;
+				const item = itemByKey[doc.item_key];
+				if (!item || !doc.child_uom) return;
+				const childCf = itemUomFactor(item, doc.child_uom);
+				doc.child_conversion_factor = childCf && childCf > 0 ? childCf : 1;
+				const outerCf = itemUomFactor(item, doc.uom);
+				if (outerCf && outerCf >= doc.child_conversion_factor) {
+					doc.child_qty = Math.max(1, Math.round(outerCf / doc.child_conversion_factor));
+				}
+				doc.conversion_factor = Math.max(1, Math.round(Number(doc.child_qty) || 1)) * doc.child_conversion_factor;
+				const rem = Number(item.remaining_stock_qty) || 0;
+				if (rem >= doc.conversion_factor - 1e-6) {
+					doc.label_count = Math.max(1, Math.floor((rem + 1e-6) / doc.conversion_factor));
+				}
+				refreshRowFields(this.grid_row, ["child_conversion_factor", "child_qty", "conversion_factor", "label_count"]);
+				updateQuotaSummary();
 			},
 		},
 		{
@@ -404,13 +427,38 @@ function show_pr_label_dialog(frm, data) {
 			in_list_view: 1,
 			columns: 1,
 			reqd: 1,
+			onchange() {
+				updateQuotaSummary();
+			},
 		},
 		{
 			fieldname: "expiry_date",
 			fieldtype: "Date",
 			label: __("EXP"),
 			in_list_view: 1,
-			columns: 1,
+			columns: 2,
+		},
+		{
+			fieldname: "barcode",
+			fieldtype: "Select",
+			label: __("Barcode Item"),
+			options: barcodeOptions,
+			depends_on: `eval:doc.label_mode=='${MODE_BARCODE}'`,
+			onchange() {
+				const doc = this.doc;
+				const item = itemByKey[doc.item_key];
+				if (!item || !doc.barcode) return;
+				const matched = (item.barcodes || []).find((b) => b.barcode === doc.barcode);
+				if (matched && matched.uom) {
+					doc.uom = matched.uom;
+					const cf = itemUomFactor(item, matched.uom);
+					if (cf && cf > 0) {
+						doc.label_count = Math.max(1, Math.min(500, Math.round(item.stock_qty / cf) || 1));
+					}
+					refreshRowFields(this.grid_row, ["uom", "label_count"]);
+				}
+				updateQuotaSummary();
+			},
 		},
 		{
 			fieldname: "item_info",
@@ -424,47 +472,23 @@ function show_pr_label_dialog(frm, data) {
 			label: __("Isi 1 Satuan (dalam Stock UOM)"),
 			default: 1,
 			depends_on: `eval:doc.label_mode=='${MODE_UNIT}'`,
-		},
-		{
-			fieldname: "mother_section",
-			fieldtype: "Section Break",
-			label: __("Detail Mother Label"),
-			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
-		},
-		{
-			fieldname: "child_uom",
-			fieldtype: "Link",
-			options: "UOM",
-			label: __("Satuan Isi (Child UOM)"),
-			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
 			onchange() {
-				const doc = this.doc;
-				const item = itemByKey[doc.item_key];
-				if (!item || !doc.child_uom) return;
-				const childCf = itemUomFactor(item, doc.child_uom);
-				if (childCf && childCf > 0) {
-					doc.child_conversion_factor = childCf;
-					const outerCf = itemUomFactor(item, doc.uom);
-					if (outerCf && outerCf >= childCf) {
-						doc.child_qty = Math.max(1, Math.round(outerCf / childCf));
-					}
-					refreshRowFields(this.grid_row, ["child_conversion_factor", "child_qty"]);
-				}
+				updateQuotaSummary();
 			},
-		},
-		{
-			fieldname: "child_qty",
-			fieldtype: "Int",
-			label: __("Jumlah Isi per Mother"),
-			default: 1,
-			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
 		},
 		{
 			fieldname: "child_conversion_factor",
 			fieldtype: "Float",
-			label: __("Isi 1 Satuan Anak (dalam Stock UOM)"),
+			label: __("Isi 1 UOM Isi (dalam Stock UOM)"),
 			default: 1,
 			depends_on: `eval:doc.label_mode=='${MODE_MOTHER}'`,
+			onchange() {
+				const doc = this.doc;
+				const qty = Math.max(1, Math.round(Number(doc.child_qty) || 1));
+				const childCf = Number(doc.child_conversion_factor) > 0 ? Number(doc.child_conversion_factor) : 1;
+				doc.conversion_factor = qty * childCf;
+				updateQuotaSummary();
+			},
 		},
 	];
 
@@ -481,30 +505,19 @@ function show_pr_label_dialog(frm, data) {
 			fields: tableFields,
 		},
 		{
+			fieldname: "quota_summary",
+			fieldtype: "HTML",
+		},
+		{
 			fieldname: "helper_note",
 			fieldtype: "HTML",
 			options: `<div class="text-muted small">
 				${__(
-					"Item yang memiliki data di tabel <strong>Barcodes</strong> otomatis menggunakan mode <strong>Barcode Item</strong> (tidak membuat serial baru). Klik ikon edit pada baris untuk melihat daftar barcode item atau mengubah detail <strong>Mother Label</strong> / konversi UOM."
+					"<strong>UOM</strong>, <strong>Isi</strong>, <strong>UOM Isi</strong>, dan <strong>Jml</strong> dapat diubah bebas langsung di tabel. Klik <strong>Add Row</strong> untuk memecah 1 item ke beberapa kemasan berbeda (misal 4 Karton isi 20 + 2 Slop isi 10)."
 				)}
 			</div>`,
 		},
 	];
-
-	if (allExisting.length) {
-		dialogFields.push(
-			{
-				fieldname: "existing_section",
-				fieldtype: "Section Break",
-				label: __("Label Serial Sudah Terbit ({0})", [allExisting.length]),
-				collapsible: initialRows.length > 0 ? 1 : 0,
-			},
-			{
-				fieldname: "existing_html",
-				fieldtype: "HTML",
-			}
-		);
-	}
 
 	const dialog = new frappe.ui.Dialog({
 		title: __("Print Label — {0}", [data.purchase_receipt]),
@@ -657,87 +670,46 @@ function show_pr_label_dialog(frm, data) {
 		},
 	});
 
-	if (allExisting.length) {
-		const $ex = dialog.get_field("existing_html").$wrapper;
-		const rowsHtml = allExisting
-			.map(
-				(lbl) => `<tr>
-					<td class="text-center">
-						<input type="checkbox" class="pr-existing-check" data-name="${escape(lbl.name)}">
-					</td>
-					<td><a href="/app/product-qr-serial/${encodeURIComponent(lbl.name)}" target="_blank">${escape(lbl.name)}</a></td>
-					<td>${escape(lbl.sku)} — ${escape(lbl.item_name)}</td>
-					<td>${badge(lbl.status)}</td>
-					<td>${
-						lbl.label_type === "Mother"
-							? `${escape(lbl.uom || "")} · ${__("Sisa")} <strong>${lbl.remaining_child_qty}/${lbl.child_qty}</strong> ${escape(lbl.child_uom || "")}`
-							: `1 ${escape(lbl.uom || "")}`
-					}</td>
-					<td class="text-right">
-						${
-							lbl.label_type === "Mother" && lbl.remaining_child_qty > 0
-								? `<button type="button" class="btn btn-xs btn-default pr-open-mother" data-name="${escape(lbl.name)}">${__("Buka Mother")}</button>`
-								: ""
-						}
-					</td>
-				</tr>`
-			)
-			.join("");
-
-		$ex.html(`
-			<div class="d-flex justify-content-between align-items-center mb-2">
-				<span class="text-muted small">${__("Centang label untuk cetak ulang, atau klik Buka Mother untuk mengeluarkan isi.")}</span>
-				<button type="button" class="btn btn-xs btn-default pr-reprint-existing">${__("Cetak Ulang Terpilih")}</button>
-			</div>
-			<div class="table-responsive" style="max-height:220px;overflow:auto;">
-				<table class="table table-bordered table-sm mb-0">
-					<thead>
-						<tr>
-							<th style="width:32px;"></th>
-							<th>${__("Serial")}</th>
-							<th>${__("Item")}</th>
-							<th>${__("Status")}</th>
-							<th>${__("Kemasan")}</th>
-							<th style="width:110px;"></th>
-						</tr>
-					</thead>
-					<tbody>${rowsHtml}</tbody>
-				</table>
-			</div>
-		`);
-
-		$ex.find(".pr-open-mother").on("click", function () {
-			const name = this.dataset.name;
-			window.product_qr_printer.openMotherUnpackDialog(name, {
-				onUnpacked: () => {
-					dialog.hide();
-					open_pr_label_dialog(frm);
-				},
-			});
+	function updateQuotaSummary() {
+		const field = dialog?.fields_dict?.quota_summary;
+		if (!field) return;
+		const rows = dialog.get_value("plans") || [];
+		const usedByRow = {};
+		let totalLabels = 0;
+		for (const r of rows) {
+			const item = itemByKey[r.item_key];
+			const count = Math.max(0, Math.round(Number(r.label_count) || 0));
+			totalLabels += count;
+			if (!item || r.label_mode === MODE_BARCODE) continue;
+			const perLabel =
+				r.label_mode === MODE_MOTHER
+					? Math.max(1, Math.round(Number(r.child_qty) || 1)) *
+					  (Number(r.child_conversion_factor) > 0 ? Number(r.child_conversion_factor) : 1)
+					: Number(r.conversion_factor) > 0
+						? Number(r.conversion_factor)
+						: 1;
+			usedByRow[item.row] = (usedByRow[item.row] || 0) + count * perLabel;
+		}
+		const chips = Object.entries(usedByRow).map(([rowName, used]) => {
+			const item = data.items.find((i) => i.row === rowName);
+			if (!item) return "";
+			const rem = Number(item.remaining_stock_qty) || 0;
+			const over = used > rem + 1e-4;
+			const left = Math.max(0, rem - used);
+			const color = over ? "red" : left <= 1e-4 ? "green" : "blue";
+			return `<span class="indicator-pill ${color}" style="margin:2px 6px 2px 0;">${escape(item.sku)}: ${fmtNum(
+				used
+			)} / ${fmtNum(rem)} ${escape(item.stock_uom)}${over ? " (Melebihi!)" : ""}</span>`;
 		});
-
-		$ex.find(".pr-reprint-existing").on("click", async function () {
-			const names = $ex
-				.find(".pr-existing-check:checked")
-				.map((_, el) => el.dataset.name)
-				.get();
-			if (!names.length) {
-				frappe.msgprint(__("Pilih minimal satu label untuk dicetak ulang."));
-				return;
-			}
-			const btn = $(this);
-			btn.prop("disabled", true);
-			try {
-				const res = await frappe.call({
-					method: "product_qr.pr_labels.labels.reprint_labels",
-					args: { serial_names: names },
-				});
-				await window.product_qr_printer.printLabels(res.message);
-			} finally {
-				btn.prop("disabled", false);
-			}
-		});
+		const html = chips.length
+			? `<div style="margin:6px 0 8px;">${chips.join("")}<span class="text-muted small">Total ${totalLabels} label</span></div>`
+			: `<div class="text-muted small" style="margin:6px 0 8px;">Total ${totalLabels} label siap dicetak.</div>`;
+		field.$wrapper.html(html);
 	}
 
 	dialog.show();
+	updateQuotaSummary();
+	dialog.fields_dict.plans?.grid?.wrapper?.on("click", ".grid-add-row, .grid-remove-rows, .grid-delete-row", () => {
+		setTimeout(updateQuotaSummary, 60);
+	});
 }

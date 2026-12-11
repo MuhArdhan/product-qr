@@ -414,11 +414,7 @@
 		// Right block: stacked text matching production layout
 		const textX = Math.max(0, offsetX + margin + targetQrDots + u(14) + mmToDots(cfg.text_x_mm, dpi));
 		const textW = Math.max(80, offsetX + colW - textX - margin);
-		let y = Math.max(0, margin + u(4) + mmToDots(cfg.text_y_mm, dpi));
-
-		const headerText = `MOTHER${label.uom ? " - " + String(label.uom).toUpperCase() : ""}`;
-		zpl += bold(textX, y, smallDots, headerText, `^FB${textW},1,0,L`);
-		y += Math.round(smallDots * 1.25);
+		let y = Math.max(0, margin + u(10) + mmToDots(cfg.text_y_mm, dpi));
 
 		if (label.item_name_prefix) {
 			zpl += bold(textX, y, smallDots, label.item_name_prefix, `^FB${textW},1,0,L`);
@@ -500,7 +496,6 @@
 						${idText ? `<div class="m-id" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1.5)}pt;">${escapeHtml(idText)}</div>` : ""}
 					</div>
 					<div class="m-right" style="transform:translate(${mCfg.text_x_mm}mm,${mCfg.text_y_mm}mm);">
-						<div class="m-tag" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">MOTHER${label.uom ? " · " + escapeHtml(String(label.uom).toUpperCase()) : ""}</div>
 						${nameHtml}
 						${pack ? `<div class="m-pack" style="font-size:${mCfg.detail_font_pt}pt;">${escapeHtml(pack)}</div>` : ""}
 						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">SKU : ${escapeHtml(label.sku || "")}</div>
@@ -1162,7 +1157,7 @@
 	}
 
 	window.product_qr_printer = {
-		version: "20261211-1",
+		version: "20261211-2",
 		ensureStyles,
 		printLabels,
 		openMotherUnpackDialog,

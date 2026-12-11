@@ -1,5 +1,5 @@
 function with_settings_printer(callback) {
-	const v = "20261211-1";
+	const v = "20261211-2";
 	if (window.product_qr_printer && window.product_qr_printer.version === v) {
 		callback(window.product_qr_printer);
 		return;

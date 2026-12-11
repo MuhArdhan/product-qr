@@ -40,7 +40,7 @@ override_whitelisted_methods = {
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/product_qr/css/product_qr.css"
-app_include_js = "/assets/product_qr/js/pr_label_printer.js?v=20261211-1"
+app_include_js = "/assets/product_qr/js/pr_label_printer.js?v=20261211-2"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/product_qr/css/product_qr.css"
