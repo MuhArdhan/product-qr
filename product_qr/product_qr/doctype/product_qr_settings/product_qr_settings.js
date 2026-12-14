@@ -1,5 +1,5 @@
 function with_settings_printer(callback) {
-	const v = "20261211-2";
+	const v = "20261214-2";
 	if (window.product_qr_printer && window.product_qr_printer.version === v) {
 		callback(window.product_qr_printer);
 		return;
@@ -61,7 +61,7 @@ frappe.ui.form.on("Product QR Settings", {
 		});
 
 		frm.add_custom_button(
-			__("TEST Label Satuan"),
+			__("TEST Barcode Item"),
 			() => {
 				with_settings_printer(async (printer) => {
 					const res = await frappe.call({
@@ -75,7 +75,7 @@ frappe.ui.form.on("Product QR Settings", {
 		);
 
 		frm.add_custom_button(
-			__("TEST Label Mother"),
+			__("TEST Barcode Parent"),
 			() => {
 				with_settings_printer(async (printer) => {
 					const res = await frappe.call({
@@ -91,7 +91,7 @@ frappe.ui.form.on("Product QR Settings", {
 		if (frm.perm[0]?.write) {
 			frm.add_custom_button(__("Pulihkan Default"), () => {
 				frappe.confirm(
-					__("Kembalikan seluruh pengaturan layout Label Satuan dan Label Mother ke nilai awal?"),
+					__("Kembalikan seluruh pengaturan layout Barcode Item dan Barcode Parent ke nilai awal?"),
 					() => {
 						frm.set_value({
 							unit_width_mm: 50,

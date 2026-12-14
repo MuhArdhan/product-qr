@@ -87,7 +87,7 @@ def _clamp_profile(doc, prefix, defaults):
 class ProductQRSettings(Document):
 	def validate(self):
 		for prefix, label, defaults in (
-			("unit", _("Label Satuan"), UNIT_DEFAULTS),
+			("unit", _("Barcode Item"), UNIT_DEFAULTS),
 			("mother", _("Label Mother"), MOTHER_DEFAULTS),
 		):
 			for key, (lo, hi) in BOUNDS.items():

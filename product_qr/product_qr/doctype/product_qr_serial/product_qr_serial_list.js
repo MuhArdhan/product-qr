@@ -12,13 +12,13 @@ frappe.listview_settings["Product QR Serial"] = {
 					"status,=,Partial",
 				];
 			}
-			return [__("Mother Habis"), "gray", "status,=,Empty"];
+			return [__("Parent Habis"), "gray", "status,=,Empty"];
 		}
-		return [doc.uom ? __("Satuan ({0})", [doc.uom]) : __("Satuan"), "green", "status,=,Active"];
+		return [doc.uom ? __("Barcode Item ({0})", [doc.uom]) : __("Barcode Item"), "green", "status,=,Active"];
 	},
 	onload(listview) {
 		function withPrinter(callback) {
-			const v = "20261211-2";
+			const v = "20261214-2";
 			if (window.product_qr_printer && window.product_qr_printer.version === v) {
 				callback(window.product_qr_printer);
 				return;
@@ -30,7 +30,7 @@ frappe.listview_settings["Product QR Serial"] = {
 
 		if (frappe.model.can_read("Product QR Serial")) {
 			listview.page
-				.add_inner_button(__("Buka Mother Label"), () => {
+				.add_inner_button(__("Buka Barcode Parent"), () => {
 					withPrinter((printer) =>
 						printer.openMotherUnpackDialog("", {
 							onUnpacked: () => listview.refresh(),
@@ -55,10 +55,10 @@ frappe.listview_settings["Product QR Serial"] = {
 
 		if (!frappe.model.can_create("Product QR Serial")) return;
 
-		listview.page.add_inner_button(__("Buat Mother Label"), () => {
+		listview.page.add_inner_button(__("Buat Barcode Parent"), () => {
 			let itemUomMap = {};
 			const dialog = new frappe.ui.Dialog({
-				title: __("Buat Mother Label Manual"),
+				title: __("Buat Barcode Parent Manual"),
 				fields: [
 					{
 						fieldname: "item_code",
@@ -117,7 +117,7 @@ frappe.listview_settings["Product QR Serial"] = {
 						fieldname: "uom",
 						fieldtype: "Link",
 						options: "UOM",
-						label: __("Satuan Luar (Mother UOM)"),
+						label: __("Satuan Luar (UOM Parent)"),
 						reqd: 1,
 						onchange() {
 							const outer = itemUomMap[dialog.get_value("uom")];
@@ -148,14 +148,14 @@ frappe.listview_settings["Product QR Serial"] = {
 					{
 						fieldname: "child_qty",
 						fieldtype: "Int",
-						label: __("Jumlah Isi per Mother"),
+						label: __("Jumlah Isi per Barcode Parent"),
 						default: 1,
 						reqd: 1,
 					},
 					{
 						fieldname: "label_count",
 						fieldtype: "Int",
-						label: __("Jumlah Label Mother"),
+						label: __("Jumlah Barcode Parent"),
 						default: 1,
 						reqd: 1,
 					},
@@ -190,9 +190,9 @@ frappe.listview_settings["Product QR Serial"] = {
 			dialog.show();
 		});
 
-		listview.page.add_inner_button(__("Buat Label Satuan"), () => {
+		listview.page.add_inner_button(__("Buat Barcode Item"), () => {
 			const dialog = new frappe.ui.Dialog({
-				title: __("Buat Label Satuan"),
+				title: __("Buat Barcode Item"),
 				fields: [
 					{ fieldname: "item_code", fieldtype: "Link", options: "Item", label: __("Barang (Item)"), reqd: 1 },
 					{

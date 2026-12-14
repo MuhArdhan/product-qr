@@ -713,12 +713,12 @@
 			if (motherLabels.length) {
 				const jobs = buildZplJobsForGroup(motherLabels, "Mother", layouts.mother);
 				await qz.print(qz.configs.create(motherPrinter, { encoding: "UTF-8" }), jobs);
-				printedDestinations.push(`${motherLabels.length} Mother → ${motherPrinter}`);
+				printedDestinations.push(`${motherLabels.length} Barcode Parent → ${motherPrinter}`);
 			}
 			if (unitLabels.length) {
 				const jobs = buildZplJobsForGroup(unitLabels, "Unit", layouts.unit);
 				await qz.print(qz.configs.create(unitPrinter, { encoding: "UTF-8" }), jobs);
-				printedDestinations.push(`${unitLabels.length} Satuan → ${unitPrinter}`);
+				printedDestinations.push(`${unitLabels.length} Barcode Item → ${unitPrinter}`);
 			}
 			frappe.show_alert({
 				message: __("Terkirim ke printer QZ: {0}", [escapeHtml(printedDestinations.join(" | "))]),
@@ -753,17 +753,17 @@
 				{
 					fieldname: "unit_printer",
 					fieldtype: "Select",
-					label: __("Printer Label Satuan"),
+					label: __("Printer Barcode Item"),
 					options: [{ label: __("Default sistem (otomatis)"), value: "" }],
 					default: initial.unitPrinter,
 				},
 				{
 					fieldname: "mother_printer",
 					fieldtype: "Select",
-					label: __("Printer Label Mother"),
-					options: [{ label: __("Sama dengan Printer Satuan"), value: "" }],
+					label: __("Printer Barcode Parent"),
+					options: [{ label: __("Sama dengan Printer Barcode Item"), value: "" }],
 					default: initial.motherPrinter,
-					description: __("Bisa diarahkan ke printer berbeda bila stiker Mother terpisah."),
+					description: __("Bisa diarahkan ke printer berbeda bila stiker Barcode Parent terpisah."),
 				},
 				{
 					fieldname: "qz_timeout",
@@ -825,7 +825,7 @@
 				})),
 			];
 			const motherOpts = [
-				{ label: __("Sama dengan Printer Satuan"), value: "" },
+				{ label: __("Sama dengan Printer Barcode Item"), value: "" },
 				...allPrinters.map((p) => ({
 					label: detected.length && !detected.includes(p) ? `${p} — belum terdeteksi` : p,
 					value: p,
@@ -873,14 +873,14 @@
 		let syncingSelection = false;
 
 		const dialog = new frappe.ui.Dialog({
-			title: __("Buka Mother Label"),
+			title: __("Buka Barcode Parent"),
 			size: "large",
 			fields: [
 				{
 					fieldname: "mother_serial",
 					fieldtype: "Link",
 					options: "Product QR Serial",
-					label: __("Mother Label"),
+					label: __("Barcode Parent"),
 					default: initialMotherIdentifier || "",
 					get_query: () => ({
 						filters: {
@@ -903,7 +903,7 @@
 				{
 					fieldname: "scan_qr",
 					fieldtype: "Data",
-					label: __("Scan QR Mother"),
+					label: __("Scan Barcode Parent"),
 					placeholder: __("Scan QR atau ketik kode lalu tekan Enter"),
 				},
 				{ fieldtype: "Section Break", fieldname: "info_section" },
@@ -935,10 +935,10 @@
 				},
 				{ fieldname: "history_html", fieldtype: "HTML" },
 			],
-			secondary_action_label: __("Cetak Ulang Mother"),
+			secondary_action_label: __("Cetak Ulang Barcode Parent"),
 			async secondary_action() {
 				if (!currentMother) {
-					frappe.msgprint(__("Pilih atau scan Mother Label terlebih dahulu."));
+					frappe.msgprint(__("Pilih atau scan Barcode Parent terlebih dahulu."));
 					return;
 				}
 				const btn = dialog.get_secondary_btn?.();
@@ -956,7 +956,7 @@
 			primary_action_label: __("Keluarkan & Print"),
 			async primary_action() {
 				if (!currentMother) {
-					frappe.msgprint(__("Pilih atau scan Mother Label terlebih dahulu."));
+					frappe.msgprint(__("Pilih atau scan Barcode Parent terlebih dahulu."));
 					return;
 				}
 				const qty = Math.round(Number(dialog.get_value("unpack_qty")));
@@ -1004,7 +1004,7 @@
 				renderMother();
 				return;
 			}
-			$info.html(`<div class="text-muted small py-2">${__("Memuat data Mother Label…")}</div>`);
+			$info.html(`<div class="text-muted small py-2">${__("Memuat data Barcode Parent…")}</div>`);
 			try {
 				const res = await frappe.call({
 					method: "product_qr.pr_labels.labels.get_mother_status",
@@ -1024,7 +1024,7 @@
 				currentMother = null;
 				renderMother();
 				frappe.show_alert({
-					message: escapeHtml(err?.message || __("Mother Label tidak ditemukan.")),
+					message: escapeHtml(err?.message || __("Barcode Parent tidak ditemukan.")),
 					indicator: "red",
 				});
 			}
@@ -1034,9 +1034,9 @@
 			const m = currentMother;
 			if (!m) {
 				$info.html(
-					`<div class="text-muted small">${__("Pilih Mother Label dari kolom di atas atau scan QR Mother untuk melihat sisa isi.")}</div>`
+					`<div class="text-muted small">${__("Pilih Barcode Parent dari kolom di atas atau scan Barcode Parent untuk melihat sisa isi.")}</div>`
 				);
-				$history.html(`<div class="text-muted small">${__("Belum ada Mother Label yang dipilih.")}</div>`);
+				$history.html(`<div class="text-muted small">${__("Belum ada Barcode Parent yang dipilih.")}</div>`);
 				syncButtons();
 				return;
 			}
@@ -1065,7 +1065,7 @@
 				</div>
 				${
 					m.remaining_child_qty <= 0
-						? `<div class="text-muted small mt-2">${__("Seluruh isi Mother Label ini sudah habis dikeluarkan.")}</div>`
+						? `<div class="text-muted small mt-2">${__("Seluruh isi Barcode Parent ini sudah habis dikeluarkan.")}</div>`
 						: ""
 				}
 			`);
@@ -1084,7 +1084,7 @@
 
 				$history.html(`
 					<div class="d-flex justify-content-between align-items-center mb-2">
-						<span class="text-muted small">${__("Cetak ulang tidak mengurangi sisa Mother Label.")}</span>
+						<span class="text-muted small">${__("Cetak ulang tidak mengurangi sisa Barcode Parent.")}</span>
 						<div>
 							<button type="button" class="btn btn-xs btn-default pqr-select-all-children">${__("Pilih Semua")}</button>
 							<button type="button" class="btn btn-xs btn-default pqr-do-reprint-children ml-1">${__("Cetak Ulang Terpilih")}</button>
@@ -1157,7 +1157,7 @@
 	}
 
 	window.product_qr_printer = {
-		version: "20261211-2",
+		version: "20261214-2",
 		ensureStyles,
 		printLabels,
 		openMotherUnpackDialog,

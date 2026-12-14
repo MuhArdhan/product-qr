@@ -1,5 +1,5 @@
 function with_pqr_printer(callback) {
-	const v = "20261211-2";
+	const v = "20261214-2";
 	if (window.product_qr_printer && window.product_qr_printer.version === v) {
 		callback(window.product_qr_printer);
 		return;
@@ -23,7 +23,7 @@ frappe.ui.form.on("Product QR Serial", {
 			const color =
 				frm.doc.status === "Sealed" ? "blue" : frm.doc.status === "Partial" ? "orange" : "gray";
 			frm.dashboard.set_headline(
-				__("Mother Label ({0}) · <strong>{1}</strong> · Sisa <strong>{2} dari {3} {4}</strong>", [
+				__("Barcode Parent ({0}) · <strong>{1}</strong> · Sisa <strong>{2} dari {3} {4}</strong>", [
 					frappe.utils.escape_html(frm.doc.uom || ""),
 					frappe.utils.escape_html(statusText || ""),
 					frm.doc.remaining_child_qty ?? 0,
@@ -34,7 +34,7 @@ frappe.ui.form.on("Product QR Serial", {
 			);
 
 			if (frm.doc.remaining_child_qty > 0 && frappe.model.can_create("Product QR Serial")) {
-				frm.add_custom_button(__("Keluarkan Isi Mother"), () => {
+				frm.add_custom_button(__("Keluarkan Isi Barcode Parent"), () => {
 					with_pqr_printer((printer) =>
 						printer.openMotherUnpackDialog(frm.doc.name, {
 							onUnpacked: () => frm.reload_doc(),
@@ -52,7 +52,7 @@ frappe.ui.form.on("Product QR Serial", {
 			}
 		} else if (frm.doc.parent_serial) {
 			frm.dashboard.set_headline(
-				__("Label #{0} dari Mother <a href='/app/product-qr-serial/{1}'><strong>{1}</strong></a>", [
+				__("Label #{0} dari Barcode Parent <a href='/app/product-qr-serial/{1}'><strong>{1}</strong></a>", [
 					frm.doc.child_number || 0,
 					frappe.utils.escape_html(frm.doc.parent_serial),
 				]),

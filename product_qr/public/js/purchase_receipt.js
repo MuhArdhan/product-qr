@@ -1,7 +1,7 @@
 /* Native ERPNext Purchase Receipt label printing dialog supporting Item Barcodes, QR Serial, and Mother Label */
 window.__product_qr_handles_pr_labels = true;
 
-const PQR_PRINTER_VERSION = "20261211-2";
+const PQR_PRINTER_VERSION = "20261214-2";
 
 function with_product_qr_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_PRINTER_VERSION) {
@@ -20,6 +20,9 @@ function with_product_qr_printer(callback) {
 frappe.ui.form.on("Purchase Receipt", {
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) return;
+		// Remove legacy standalone "Print Label" button if an older warehouse_app build added it.
+		frm.remove_custom_button(__("Print Label"));
+		setTimeout(() => frm.remove_custom_button(__("Print Label")), 0);
 		frm.add_custom_button(
 			__("Print Label"),
 			() => with_product_qr_printer(() => open_pr_label_dialog(frm)),
@@ -74,7 +77,7 @@ function show_pr_label_dialog(frm, data) {
 
 	const MODE_BARCODE = "Barcode Item";
 	const MODE_UNIT = "QR Serial (Satuan)";
-	const MODE_MOTHER = "Mother Label";
+	const MODE_MOTHER = "Barcode Parent";
 
 	function itemKeyFor(item) {
 		return `#${item.idx} · ${item.sku} — ${item.item_name}`;
@@ -302,7 +305,7 @@ function show_pr_label_dialog(frm, data) {
 				if (doc.label_mode === MODE_BARCODE && !(item.barcodes || []).length) {
 					frappe.show_alert({
 						message: __(
-							"Item {0} belum memiliki barcode di tabel Barcodes. Gunakan Mother Label.",
+							"Item {0} belum memiliki barcode di tabel Barcodes. Gunakan Barcode Parent.",
 							[escape(item.sku)]
 						),
 						indicator: "orange",
@@ -570,7 +573,7 @@ function show_pr_label_dialog(frm, data) {
 										escape(item.sku),
 										escape(validList),
 								  ])
-								: __("Baris #{0} ({1}): Item ini belum memiliki barcode di tabel Barcodes. Ubah Mode ke QR Serial atau Mother Label.", [
+								: __("Baris #{0} ({1}): Item ini belum memiliki barcode di tabel Barcodes. Ubah Mode ke Barcode Parent.", [
 										rowNum,
 										escape(item.sku),
 								  ])
@@ -598,7 +601,7 @@ function show_pr_label_dialog(frm, data) {
 					const childCf = Number(r.child_conversion_factor);
 					if (!r.child_uom || !Number.isInteger(childQty) || childQty < 1 || !Number.isFinite(childCf) || childCf <= 0) {
 						frappe.msgprint(
-							__("Baris #{0} ({1}): Lengkapi Satuan Isi, Jumlah Isi, dan Konversi Mother (klik ikon edit pada baris).", [
+							__("Baris #{0} ({1}): Lengkapi Satuan Isi, Jumlah Isi, dan Konversi Barcode Parent (klik ikon edit pada baris).", [
 								rowNum,
 								escape(item.sku),
 							])

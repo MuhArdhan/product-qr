@@ -48,13 +48,13 @@
   {
    "fieldname": "tab_unit",
    "fieldtype": "Tab Break",
-   "label": "Label Satuan"
+   "label": "Barcode Item"
   },
   {
-   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk label satuan (PR / isi Mother).",
+   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk Barcode Item (PR / Master Item / isi Barcode Parent).",
    "fieldname": "unit_media_section",
    "fieldtype": "Section Break",
-   "label": "Ukuran & Media — Label Satuan"
+   "label": "Ukuran & Media — Barcode Item"
   },
   {
    "default": "50",
@@ -105,7 +105,7 @@
    "description": "Geser 0 mempertahankan posisi default. Nilai negatif = kiri/atas, positif = kanan/bawah.",
    "fieldname": "unit_content_section",
    "fieldtype": "Section Break",
-   "label": "Format & Posisi Kode — Label Satuan"
+   "label": "Format & Posisi Kode — Barcode Item"
   },
   {
    "default": "Barcode 1D (Code 128)",
@@ -171,13 +171,13 @@
   {
    "fieldname": "tab_mother",
    "fieldtype": "Tab Break",
-   "label": "Label Mother"
+   "label": "Barcode Parent"
   },
   {
-   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk kemasan induk (Mother Label).",
+   "description": "Atur ukuran, jumlah kolom, dan resolusi stiker untuk kemasan induk (Barcode Parent).",
    "fieldname": "mother_media_section",
    "fieldtype": "Section Break",
-   "label": "Ukuran & Media — Label Mother"
+   "label": "Ukuran & Media — Barcode Parent"
   },
   {
    "default": "60",
@@ -225,10 +225,10 @@
    "label": "Margin Tambahan (mm)"
   },
   {
-   "description": "Layout horizontal seperti label produksi (QR besar di kiri, info Mother, nama produk, ISI, SKU, Batch, RCP, EXP di kanan).",
+   "description": "Layout horizontal seperti label produksi (QR besar di kiri, nama produk, ISI, SKU, Batch, RCP, EXP di kanan).",
    "fieldname": "mother_content_section",
    "fieldtype": "Section Break",
-   "label": "Posisi QR & Teks — Label Mother"
+   "label": "Posisi QR & Teks — Barcode Parent"
   },
   {
    "default": "22",

@@ -109,7 +109,7 @@
    "depends_on": "eval:doc.label_type=='Mother'",
    "fieldname": "mother_section",
    "fieldtype": "Section Break",
-   "label": "Mother Packaging"
+   "label": "Kemasan Barcode Parent"
   },
   {
    "depends_on": "eval:doc.label_type=='Mother'",
@@ -170,13 +170,13 @@
    "depends_on": "eval:doc.parent_serial",
    "fieldname": "parent_section",
    "fieldtype": "Section Break",
-   "label": "Mother Reference"
+   "label": "Referensi Barcode Parent"
   },
   {
    "depends_on": "eval:doc.parent_serial",
    "fieldname": "parent_serial",
    "fieldtype": "Link",
-   "label": "Mother Label",
+   "label": "Barcode Parent",
    "options": "Product QR Serial",
    "read_only": 1,
    "search_index": 1

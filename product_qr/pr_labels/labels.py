@@ -453,7 +453,7 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 			child_uom = frappe.db.get_value("UOM", str(plan.get("child_uom") or "").strip(), "name")
 			if not child_uom:
 				frappe.throw(_("UOM Anak baris #{0} tidak valid.").format(index))
-			child_qty = _parse_positive_int(plan.get("child_qty"), _("Isi per Mother baris #{0}").format(index))
+			child_qty = _parse_positive_int(plan.get("child_qty"), _("Isi per Barcode Parent baris #{0}").format(index))
 			child_cf = _parse_positive_float(
 				plan.get("child_conversion_factor"), _("Qty stock per anak baris #{0}").format(index)
 			)
@@ -579,12 +579,12 @@ def create_mother_labels(
 	if batch_no and frappe.db.get_value("Batch", batch_no, "item") != item_code:
 		frappe.throw(_("Batch {0} tidak cocok dengan Item {1}.").format(batch_no, item_code))
 
-	label_count = _parse_positive_int(label_count, _("Jumlah label Mother"), maximum=500)
-	child_qty = _parse_positive_int(child_qty, _("Isi per Mother"))
+	label_count = _parse_positive_int(label_count, _("Jumlah Barcode Parent"), maximum=500)
+	child_qty = _parse_positive_int(child_qty, _("Isi per Barcode Parent"))
 	child_cf = _parse_positive_float(child_conversion_factor, _("Qty stock per anak"))
 	uom = frappe.db.get_value("UOM", str(uom or "").strip(), "name")
 	if not uom:
-		frappe.throw(_("UOM Mother tidak valid."))
+		frappe.throw(_("UOM Barcode Parent tidak valid."))
 	child_uom = frappe.db.get_value("UOM", str(child_uom or "").strip(), "name")
 	if not child_uom:
 		frappe.throw(_("UOM Anak tidak valid."))
@@ -624,20 +624,20 @@ def create_mother_labels(
 def _resolve_mother(mother_identifier, *, lock=False):
 	raw = str(mother_identifier or "").strip()
 	if not raw:
-		frappe.throw(_("Masukkan atau scan QR Mother Label terlebih dahulu."))
+		frappe.throw(_("Masukkan atau scan Barcode Parent terlebih dahulu."))
 	name = None
 	if frappe.db.exists(SERIAL_DOCTYPE, raw):
 		name = raw
 	else:
 		name = frappe.db.get_value(SERIAL_DOCTYPE, {"qr_payload": raw}, "name")
 	if not name:
-		frappe.throw(_("Mother Label {0} tidak ditemukan.").format(raw))
+		frappe.throw(_("Barcode Parent {0} tidak ditemukan.").format(raw))
 	if lock:
 		frappe.db.get_value(SERIAL_DOCTYPE, name, "name", for_update=True)
 	doc = frappe.get_doc(SERIAL_DOCTYPE, name)
 	doc.check_permission("read")
 	if doc.label_type != "Mother":
-		frappe.throw(_("Label {0} bukan Mother Label (jenis: {1}).").format(doc.name, doc.label_type))
+		frappe.throw(_("Label {0} bukan Barcode Parent (jenis: {1}).").format(doc.name, doc.label_type))
 	return doc
 
 
@@ -761,7 +761,7 @@ def get_mother_status(mother_identifier):
 def unpack_mother_labels(mother_identifier, qty):
 	"""Issue only the requested partial (or full remaining) child labels from a Mother Label."""
 	if not frappe.has_permission(SERIAL_DOCTYPE, "create"):
-		frappe.throw(_("Tidak ada izin menerbitkan label anak dari Mother Label."), frappe.PermissionError)
+		frappe.throw(_("Tidak ada izin menerbitkan label anak dari Barcode Parent."), frappe.PermissionError)
 
 	qty = _parse_positive_int(qty, _("Jumlah yang dikeluarkan"))
 	mother = _resolve_mother(mother_identifier, lock=True)
@@ -776,10 +776,10 @@ def unpack_mother_labels(mother_identifier, qty):
 	actual_issued = len(existing_children)
 	remaining = cint(mother.child_qty) - actual_issued
 	if remaining <= 0:
-		frappe.throw(_("Mother Label {0} sudah habis (sisa 0 {1}).").format(mother.name, mother.child_uom or ""))
+		frappe.throw(_("Barcode Parent {0} sudah habis (sisa 0 {1}).").format(mother.name, mother.child_uom or ""))
 	if qty > remaining:
 		frappe.throw(
-			_("Jumlah keluar ({0}) melebihi sisa di Mother Label {1} ({2} {3}).").format(
+			_("Jumlah keluar ({0}) melebihi sisa di Barcode Parent {1} ({2} {3}).").format(
 				qty, mother.name, remaining, mother.child_uom or ""
 			)
 		)
