@@ -1,6 +1,6 @@
 import { reactive as ge, unref as x, openBlock as b, createElementBlock as m, createElementVNode as o, createVNode as le, createTextVNode as U, createCommentVNode as M, ref as _, computed as V, watch as ne, nextTick as re, Fragment as I, toDisplayString as h, withModifiers as W, withDirectives as L, vModelSelect as z, vModelText as j, renderList as H, onMounted as ve, normalizeClass as ye } from "vue";
 import { Printer as we, QrCode as he } from "lucide-vue-next";
-import { g as Ce, a as Se, b as xe, n as B, c as Ae, l as J, d as ue, S as X, L as ae, e as Q, f as Pe, h as _e, i as Te, s as Le, r as Ee } from "./label-layout-bAUUGpg-.js";
+import { g as Ce, a as Se, b as xe, n as B, c as Ae, l as J, d as ue, S as X, L as ae, e as Q, f as Pe, h as _e, i as Te, s as Le, r as Ee } from "./label-layout-CTFc9lFB.js";
 function Ne(f) {
   return !!f?.displayUom && f.displayUom !== f.stockUom && Number.isFinite(f.qtyInPack) && f.qtyInPack > 0;
 }

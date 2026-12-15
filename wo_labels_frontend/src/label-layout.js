@@ -227,7 +227,7 @@ const DSEG14_DIGITS = Object.freeze({
   9: ['..#######..', '..#######..', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..###.###..', '..###.###..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..#######..', '..#######..']
 })
 
-function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift = 1) {
+function renderBitmapDigits(text, targetH, maxW, font, bold = true, boldShift = 1) {
   const chars = String(text ?? '')
   if (!/^[0-9]+$/.test(chars)) return null
   const table = font === 'DSEG14' ? DSEG14_DIGITS : OPEN_TOP_DIGITS
@@ -244,7 +244,7 @@ function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift
   const baseWidth = glyphW * chars.length + gap * (chars.length - 1)
   const width = baseWidth + extraBold
   const bytesPerRow = Math.ceil(width / 8)
-  const totalBytes = bytesPerRow * h
+  const bytes = new Uint8Array(bytesPerRow * h)
   const stride = glyphW + gap
   const pixelOn = (x, srcY) => {
     if (x < 0 || x >= baseWidth) return false
@@ -254,7 +254,6 @@ function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift
     const srcX = Math.min(srcW - 1, Math.floor(gx * srcW / glyphW))
     return table[chars[ci]][srcY][srcX] === '#'
   }
-  let hex = ''
   for (let y = 0; y < h; y++) {
     const srcY = Math.min(srcH - 1, Math.floor(y * srcH / h))
     for (let b = 0; b < bytesPerRow; b++) {
@@ -266,10 +265,24 @@ function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift
           byte |= 1 << (7 - bit)
         }
       }
-      hex += byte.toString(16).padStart(2, '0').toUpperCase()
+      bytes[y * bytesPerRow + b] = byte
     }
   }
-  return { width, height: h, gfa: `^GFA,${totalBytes},${totalBytes},${bytesPerRow},${hex}^FS\n` }
+  return { width, height: h, bytesPerRow, bytes }
+}
+
+function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift = 1) {
+  const bitmap = renderBitmapDigits(text, targetH, maxW, font, bold, boldShift)
+  if (!bitmap) return null
+  let hex = ''
+  for (let i = 0; i < bitmap.bytes.length; i++) {
+    hex += bitmap.bytes[i].toString(16).padStart(2, '0').toUpperCase()
+  }
+  return {
+    width: bitmap.width,
+    height: bitmap.height,
+    gfa: `^GFA,${bitmap.bytes.length},${bitmap.bytes.length},${bitmap.bytesPerRow},${hex}^FS\n`
+  }
 }
 
 function zplDigitFont(size, text, maxW, font) {
@@ -397,10 +410,44 @@ const eplEsc = value => String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/["
 export function buildLayoutTspl(data, raw) {
   const c = normalizeLayout(raw)
   const g = geometry(c)
+  const isGraphicDigitFont = c.font === 'G' || c.font === 'DSEG14'
   const totalWMm = Number((c.width * c.columns + c.gap * Math.max(0, c.columns - 1)).toFixed(2))
   const out = []
+  const pushAscii = str => {
+    const clean = String(str ?? '').replace(/[^\x20-\x7e\r\n]/g, ' ')
+    for (let i = 0; i < clean.length; i++) out.push(clean.charCodeAt(i))
+  }
+  const pushLine = line => pushAscii(`${line}\r\n`)
+  const pushBitmap = (x, y, graphic) => {
+    pushAscii(`BITMAP ${x},${y},${graphic.bytesPerRow},${graphic.height},0,`)
+    // TSPL2 BITMAP uses 0 = black dot, 1 = white background (inverse of ZPL ^GFA).
+    for (let i = 0; i < graphic.bytes.length; i++) out.push((~graphic.bytes[i]) & 0xff)
+    pushAscii('\r\n')
+  }
+  // Round dot height to TSPL2 Font "0" points: default 18/21/26 dots -> 6/7/9 pt at 203 DPI.
+  const toPt = dotSize => Math.max(5, Math.round(dotSize * 72 / c.dpi))
+  const pushTsplFont0 = (x, y, pt, text, heavy = false) => {
+    const escaped = tsplEsc(text)
+    const step = g.unit(1)
+    pushLine(`TEXT ${x},${y},"0",0,${pt},${pt},"${escaped}"`)
+    if (c.bold) {
+      pushLine(`TEXT ${x + step},${y},"0",0,${pt},${pt},"${escaped}"`)
+      if (heavy) pushLine(`TEXT ${x},${y + step},"0",0,${pt},${pt},"${escaped}"`)
+    }
+  }
+  const pushTsplMono = (x, y, dotSize, text) => {
+    const escaped = tsplEsc(text)
+    const step = g.unit(1)
+    const font = dotSize >= 26 ? '3' : '2'
+    pushLine(`TEXT ${x},${y},"${font}",0,1,1,"${escaped}"`)
+    if (c.bold) pushLine(`TEXT ${x + step},${y},"${font}",0,1,1,"${escaped}"`)
+  }
+
   for (let start = 0; start < data.labels.length; start += c.columns) {
-    const lines = [`SIZE ${totalWMm} mm,${c.height} mm`, 'GAP 2 mm,0 mm', 'DIRECTION 1', 'DENSITY 8', 'CLS']
+    pushLine(`SIZE ${totalWMm} mm,${c.height} mm`)
+    pushLine('GAP 2 mm,0 mm')
+    pushLine('DIRECTION 1')
+    pushLine('CLS')
     for (let col = 0; col < c.columns && start + col < data.labels.length; col++) {
       const label = data.labels[start + col]
       const offset = col * (g.column + g.gap)
@@ -408,20 +455,60 @@ export function buildLayoutTspl(data, raw) {
       const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
       if (box) {
         const bx = offset + box.boxX
-        lines.push(`BOX ${bx},${box.y},${bx + box.w},${box.y + box.h},${box.border}`)
-        lines.push(`TEXT ${bx + Math.max(4, Math.round((box.w - String(box.text).length * 12) / 2))},${box.y + Math.max(4, Math.round((box.h - 20) / 2))},"2",0,1,1,"${tsplEsc(box.text)}"`)
+        pushLine(`BOX ${bx},${box.y},${bx + box.w},${box.y + box.h},${box.border}`)
+        const innerMaxW = Math.max(8, box.w - box.border * 2 - g.unit(4))
+        const graphic = isGraphicDigitFont ? renderBitmapDigits(box.text, box.size, innerMaxW, c.font, c.bold, g.unit(1)) : null
+        if (graphic) {
+          const gx = bx + Math.round((box.w - graphic.width) / 2)
+          const gy = box.y + Math.round((box.h - graphic.height) / 2)
+          pushBitmap(gx, gy, graphic)
+        } else if (c.font === '0') {
+          const pt = toPt(box.size)
+          const estW = Math.round(String(box.text).length * box.size * 0.55)
+          const tx = bx + Math.max(box.border + 2, Math.round((box.w - estW) / 2))
+          const ty = box.y + Math.max(box.border + 2, Math.round((box.h - box.size) / 2))
+          pushTsplFont0(tx, ty, pt, box.text)
+        } else {
+          const charW = box.size >= 26 ? 16 : 12
+          const charH = box.size >= 26 ? 24 : 20
+          const tx = bx + Math.max(box.border + 2, Math.round((box.w - String(box.text).length * charW) / 2))
+          const ty = box.y + Math.max(box.border + 2, Math.round((box.h - charH) / 2))
+          pushTsplMono(tx, ty, box.size, box.text)
+        }
       }
-      lines.push(`QRCODE ${offset + g.qrX},${g.qrY},Q,${Math.max(2, g.qrScale)},A,0,M2,S7,"${tsplEsc(label.qr_value)}"`)
+      pushLine(`QRCODE ${offset + g.qrX},${g.qrY},Q,${Math.max(2, g.qrScale)},A,0,M2,S7,"${tsplEsc(label.qr_value)}"`)
       for (const part of parts) {
-        const font = part.isProduct ? '3' : part.sequence ? '2' : '2'
-        const px = part.sequence ? Math.max(offset, offset + part.x + (part.width || g.unit(40)) - String(part.text).length * 12) : offset + part.x
-        lines.push(`TEXT ${px},${part.y},"${font}",0,1,1,"${tsplEsc(part.text)}"`)
+        if (part.sequence) {
+          const maxW = part.width || g.unit(40)
+          const rightPad = g.unit(10)
+          const graphic = isGraphicDigitFont
+            ? renderBitmapDigits(part.text, part.size, Math.max(10, maxW - rightPad), c.font, c.bold, g.unit(1))
+            : null
+          if (graphic) {
+            const gx = Math.max(offset, offset + part.x + maxW - rightPad - graphic.width)
+            pushBitmap(gx, part.y, graphic)
+          } else if (c.font === '0') {
+            const pt = toPt(part.size)
+            const estW = Math.round(String(part.text).length * part.size * 0.55)
+            const px = Math.max(offset, offset + part.x + maxW - rightPad - estW)
+            pushTsplFont0(px, part.y, pt, part.text)
+          } else {
+            const charW = part.size >= 26 ? 16 : 12
+            const px = Math.max(offset, offset + part.x + maxW - rightPad - String(part.text).length * charW)
+            pushTsplMono(px, part.y, part.size, part.text)
+          }
+        } else {
+          const pt = toPt(part.size)
+          // Body lines (SKU/MFG/EXP/footer at ~7pt) have thin horizontal bars in TSPL Font "0";
+          // reinforce vertically while keeping prefix (~6pt) and product name (~9pt) crisp.
+          const heavy = !part.isProduct && part.size >= g.size
+          pushTsplFont0(offset + part.x, part.y, pt, part.text, heavy)
+        }
       }
     }
-    lines.push('PRINT 1,1')
-    out.push(lines.join('\r\n') + '\r\n')
+    pushLine('PRINT 1,1')
   }
-  return out.join('')
+  return new Uint8Array(out)
 }
 
 export function buildLayoutCpcl(data, raw) {

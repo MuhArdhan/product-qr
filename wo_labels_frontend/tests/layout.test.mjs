@@ -416,8 +416,29 @@ test('RawBT Android method builds ZPL/TSPL/CPCL/EPL2/ESC-POS commands and prints
   const data = { ...SAMPLE_LABEL_DATA, adonan_ke: 6, labels: [{ label_number: 8, adonan_ke: 6, qr_value: 'WO-QR-001' }] }
   const zplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'zpl' })
   assert.match(zplCmd, /^\^XA\n[\s\S]*WO-QR-001[\s\S]*\^XZ$/)
-  const tsplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'tspl' })
-  assert.match(tsplCmd, /^SIZE 100 mm,20 mm\r\n[\s\S]*QRCODE[\s\S]*WO-QR-001[\s\S]*PRINT 1,1\r\n$/)
+  const tsplBytes = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'tspl' })
+  assert.ok(tsplBytes instanceof Uint8Array)
+  const tsplLatin = Array.from(tsplBytes, b => String.fromCharCode(b)).join('')
+  assert.match(tsplLatin, /^SIZE 100 mm,20 mm\r\n[\s\S]*QRCODE[\s\S]*WO-QR-001[\s\S]*PRINT 1,1\r\n$/)
+  // Body text uses TSPL2 scalable Font "0" (CG Triumvirate Bold Condensed) at 6/7/9 pt:
+  // prefix & product stay crisp 2-pass horizontal bold; SKU/MFG/EXP reinforce vertically so 7pt stays visibly bold.
+  assert.doesNotMatch(tsplLatin, /DENSITY 8/)
+  assert.match(tsplLatin, /TEXT 192,32,"0",0,6,6,"Dough"\r\nTEXT 193,32,"0",0,6,6,"Dough"\r\n/)
+  assert.doesNotMatch(tsplLatin, /TEXT 192,33,"0"/)
+  assert.match(tsplLatin, /TEXT 192,52,"0",0,9,9,"Ropi Butter"\r\nTEXT 193,52,"0",0,9,9,"Ropi Butter"\r\n/)
+  assert.doesNotMatch(tsplLatin, /TEXT 192,53,"0"/)
+  assert.match(tsplLatin, /TEXT 192,80,"0",0,7,7,"SKU : SKU-TEST"\r\nTEXT 193,80,"0",0,7,7,"SKU : SKU-TEST"\r\nTEXT 192,81,"0",0,7,7,"SKU : SKU-TEST"\r\n/)
+  // Default font 'G' renders corner numbers via TSPL BITMAP (0=black, 1=white) at matching ZPL coordinates
+  assert.match(tsplLatin, /BOX 13,19,49,55,2\r\nBITMAP 26,28,2,18,0,/)
+  assert.match(tsplLatin, /BITMAP 374,28,2,18,0,/)
+  // Verify TSPL inverted bit polarity on row 0 of bold '6' (ZPL 0x03 0x80 -> TSPL 0xFC 0x7F)
+  const adonanBmpIdx = tsplLatin.indexOf('BITMAP 26,28,2,18,0,') + 'BITMAP 26,28,2,18,0,'.length
+  assert.equal(tsplBytes[adonanBmpIdx], 0xfc)
+  assert.equal(tsplBytes[adonanBmpIdx + 1], 0x7f)
+  // Legacy font '0' in TSPL uses Font "0" for corner numbers too (no BITMAP)
+  const tsplLegacy = Array.from(buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'tspl', font: '0' }), b => String.fromCharCode(b)).join('')
+  assert.doesNotMatch(tsplLegacy, /BITMAP /)
+  assert.match(tsplLegacy, /TEXT \d+,28,"0",0,6,6,"8"\r\n/)
   const cpclCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'cpcl' })
   assert.match(cpclCmd, /^! 0 200 200 160 1\r\nPW 800\r\n[\s\S]*WO-QR-001[\s\S]*PRINT\r\n$/)
   const eplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'epl2' })
@@ -425,7 +446,7 @@ test('RawBT Android method builds ZPL/TSPL/CPCL/EPL2/ESC-POS commands and prints
   const escPosBytes = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'escpos' })
   assert.ok(escPosBytes instanceof Uint8Array && escPosBytes[0] === 0x1b && escPosBytes[1] === 0x40)
 
-  const url = buildRawBtUrl(tsplCmd)
+  const url = buildRawBtUrl(tsplBytes)
   assert.match(url, /^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/)
   const binUrl = buildRawBtUrl(escPosBytes)
   assert.match(binUrl, /^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/)
