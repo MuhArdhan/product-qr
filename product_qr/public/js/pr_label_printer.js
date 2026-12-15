@@ -253,7 +253,11 @@
 
 	function unitBarcodeMetaLines(label, cfg) {
 		const sku = String(label.sku || label.qr_value || "");
-		const line1 = sku;
+		const serial =
+			label.serial_no && !label.is_static_barcode && String(label.serial_no) !== sku
+				? String(label.serial_no)
+				: "";
+		const line1 = serial ? `${sku} · ${serial}` : sku;
 		const dateParts = [];
 		if (!label.is_static_barcode || label.receipt_date) {
 			dateParts.push(`RCP : ${formatShortDate(label.receipt_date)}`);
@@ -1157,7 +1161,7 @@
 	}
 
 	window.product_qr_printer = {
-		version: "20261214-2",
+		version: "20261215-1",
 		ensureStyles,
 		printLabels,
 		openMotherUnpackDialog,

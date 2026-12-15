@@ -1,5 +1,5 @@
-/* Print Unit (Barcodes) or Mother labels from native Item form using ERPNext Dialog style */
-const PQR_ITEM_PRINTER_VERSION = "20261214-2";
+/* Print serialized Barcode Item (Unit) or Barcode Parent (Mother) labels from native Item form */
+const PQR_ITEM_PRINTER_VERSION = "20261215-1";
 
 function with_item_label_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_ITEM_PRINTER_VERSION) {
@@ -57,16 +57,6 @@ function default_mother_uoms(frm, uomMap) {
 }
 
 function open_item_label_print_dialog(frm) {
-	const barcodeRows = (frm.doc.barcodes || []).filter((r) => (r.barcode || "").trim());
-	const hasBarcodes = barcodeRows.length > 0;
-	const barcodeOptions = barcodeRows.map((r) => {
-		const code = (r.barcode || "").trim();
-		return {
-			label: r.uom ? `${code} (${r.uom})` : code,
-			value: code,
-		};
-	});
-
 	const uomMap = build_item_uom_factor_map(frm);
 	const defaults = default_mother_uoms(frm, uomMap);
 	const today = frappe.datetime.get_today();
@@ -79,28 +69,26 @@ function open_item_label_print_dialog(frm) {
 			fieldtype: "Select",
 			label: __("Jenis Label"),
 			options: ["Barcode Item", "Barcode Parent"],
-			default: hasBarcodes ? "Barcode Item" : "Barcode Parent",
+			default: "Barcode Item",
 			reqd: 1,
 		},
-		// --- Barcode Item ---
+		// --- Barcode Item (serialized Product QR Unit) ---
 		{
-			fieldname: "unit_no_barcode_note",
-			fieldtype: "HTML",
+			fieldname: "unit_sec_1",
+			fieldtype: "Section Break",
 			depends_on: "eval:doc.label_type=='Barcode Item'",
-			hidden: hasBarcodes ? 1 : 0,
-			options: `<div class="text-muted small" style="margin-bottom:8px;">${__(
-				"Item ini belum memiliki barcode di tabel Barcodes. Tambahkan barcode di tabel Barcodes terlebih dahulu, atau pilih Jenis Label: Barcode Parent."
-			)}</div>`,
 		},
 		{
-			fieldname: "barcode",
-			fieldtype: "Select",
-			label: __("Barcode"),
-			options: barcodeOptions,
-			default: hasBarcodes ? barcodeOptions[0].value : "",
+			fieldname: "unit_uom",
+			fieldtype: "Link",
+			options: "UOM",
+			label: __("UOM"),
+			default: frm.doc.stock_uom || "",
 			depends_on: "eval:doc.label_type=='Barcode Item'",
-			hidden: hasBarcodes ? 0 : 1,
-			read_only: barcodeOptions.length === 1 ? 1 : 0,
+		},
+		{
+			fieldname: "unit_col_1",
+			fieldtype: "Column Break",
 		},
 		{
 			fieldname: "unit_qty",
@@ -108,8 +96,7 @@ function open_item_label_print_dialog(frm) {
 			label: __("Jumlah Label"),
 			default: 1,
 			depends_on: "eval:doc.label_type=='Barcode Item'",
-			hidden: hasBarcodes ? 0 : 1,
-			description: __("Maksimal 500 label. Mengikuti layout Barcode Item di Product QR Settings."),
+			description: __("Maksimal 500 label. Setiap label mendapat serial unik Product QR."),
 		},
 		// --- Barcode Parent ---
 		{
@@ -162,20 +149,19 @@ function open_item_label_print_dialog(frm) {
 			depends_on: "eval:doc.label_type=='Barcode Parent'",
 			description: __("Maksimal 500 label. Mengikuti layout Barcode Parent di Product QR Settings."),
 		},
+		// --- Shared dates & optional Batch ---
 		{
-			fieldname: "mother_sec_3",
+			fieldname: "dates_sec",
 			fieldtype: "Section Break",
-			depends_on: "eval:doc.label_type=='Barcode Parent'",
 		},
 		{
 			fieldname: "receipt_date",
 			fieldtype: "Date",
 			label: __("Tanggal Terima (RCP)"),
 			default: today,
-			depends_on: "eval:doc.label_type=='Barcode Parent'",
 		},
 		{
-			fieldname: "mother_col_3",
+			fieldname: "dates_col",
 			fieldtype: "Column Break",
 		},
 		{
@@ -183,7 +169,6 @@ function open_item_label_print_dialog(frm) {
 			fieldtype: "Date",
 			label: __("Tanggal EXP (Opsional)"),
 			default: defaultExp,
-			depends_on: "eval:doc.label_type=='Barcode Parent'",
 		},
 	];
 
@@ -193,7 +178,6 @@ function open_item_label_print_dialog(frm) {
 			fieldtype: "Link",
 			options: "Batch",
 			label: __("Batch (Opsional)"),
-			depends_on: "eval:doc.label_type=='Barcode Parent'",
 			get_query: () => ({ filters: { item: frm.doc.name } }),
 		});
 	}
@@ -263,9 +247,10 @@ function open_item_label_print_dialog(frm) {
 				return;
 			}
 
-			// --- Label Satuan ---
-			if (!hasBarcodes || !values.barcode) {
-				frappe.msgprint(__("Item belum memiliki barcode di tabel Barcodes. Tambahkan barcode atau pilih Barcode Parent."));
+			// --- Barcode Item (serialized Product QR Unit) ---
+			const unitUom = (values.unit_uom || frm.doc.stock_uom || "").trim();
+			if (!unitUom) {
+				frappe.msgprint(__("UOM wajib diisi."));
 				return;
 			}
 			const qty = Math.round(Number(values.unit_qty));
@@ -273,21 +258,26 @@ function open_item_label_print_dialog(frm) {
 				frappe.msgprint(__("Jumlah label harus antara 1 dan 500."));
 				return;
 			}
+			const unitCf = uomMap.get(unitUom) || 1;
 			dialog.get_primary_btn().prop("disabled", true);
 			try {
 				const res = await frappe.call({
-					method: "product_qr.pr_labels.labels.get_item_barcode_label_payload",
+					method: "product_qr.pr_labels.labels.create_unit_labels",
 					args: {
 						item_code: frm.doc.name,
-						barcode: values.barcode,
-						qty,
+						uom: unitUom,
+						conversion_factor: unitCf,
+						label_count: qty,
+						batch_no: values.batch_no || null,
+						receipt_date: values.receipt_date || null,
+						expiry_date: values.expiry_date || null,
 					},
 				});
 				dialog.hide();
 				await window.product_qr_printer.printLabels(res.message);
 			} catch (err) {
 				frappe.msgprint({
-					title: __("Cetak Label Gagal"),
+					title: __("Cetak Barcode Item Gagal"),
 					message: frappe.utils.escape_html(err?.message || String(err)),
 					indicator: "red",
 				});

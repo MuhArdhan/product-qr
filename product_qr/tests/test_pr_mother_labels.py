@@ -395,3 +395,25 @@ class TestPRMotherPartialUnpack(TestCase):
 		self.assertEqual(sum(1 for l in mixed["labels"] if l.get("is_static_barcode")), 2)
 		self.assertEqual(sum(1 for l in mixed["labels"] if l.get("label_type") == "Mother"), 1)
 		self.assertEqual(frappe.db.count("Product QR Serial", {"item_code": self.item_code}), before_serials + 1)
+
+	def test_create_unit_labels_issues_unique_product_qr_serials(self):
+		res = pr_labels.create_unit_labels(
+			item_code=self.item_code,
+			uom=self.uom_slop,
+			label_count=3,
+			receipt_date="2026-12-15",
+			expiry_date="2027-01-14",
+		)
+		self.assertEqual(res["source"], "Manual Unit")
+		self.assertEqual(res["label_count"], 3)
+		self.assertEqual(len(res["labels"]), 3)
+		qr_values = [lbl["qr_value"] for lbl in res["labels"]]
+		self.assertEqual(len(set(qr_values)), 3)
+		for lbl in res["labels"]:
+			self.assertEqual(lbl["label_type"], "Unit")
+			self.assertEqual(lbl["uom"], self.uom_slop)
+			self.assertEqual(lbl["conversion_factor"], 10.0)
+			self.assertFalse(lbl.get("is_static_barcode"))
+			self.assertEqual(lbl["receipt_date"], "2026-12-15")
+			self.assertEqual(lbl["expiry_date"], "2027-01-14")
+			self.assertIsNotNone(find_serial(lbl["qr_value"]))

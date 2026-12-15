@@ -1,7 +1,7 @@
-/* Native ERPNext Purchase Receipt label printing dialog supporting Item Barcodes, QR Serial, and Mother Label */
+/* Native ERPNext Purchase Receipt label printing dialog supporting serialized Barcode Item (Unit) and Barcode Parent (Mother) */
 window.__product_qr_handles_pr_labels = true;
 
-const PQR_PRINTER_VERSION = "20261214-2";
+const PQR_PRINTER_VERSION = "20261215-1";
 
 function with_product_qr_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_PRINTER_VERSION) {
@@ -76,7 +76,6 @@ function show_pr_label_dialog(frm, data) {
 	const badge = window.product_qr_printer?.statusBadgeHtml || ((s) => escape(s));
 
 	const MODE_BARCODE = "Barcode Item";
-	const MODE_UNIT = "QR Serial (Satuan)";
 	const MODE_MOTHER = "Barcode Parent";
 
 	function itemKeyFor(item) {
@@ -85,19 +84,11 @@ function show_pr_label_dialog(frm, data) {
 
 	const itemByKey = {};
 	const itemKeyOptions = [];
-	const seenBarcodes = new Set();
-	const barcodeOptions = [{ label: "", value: "" }];
 
 	for (const item of data.items) {
 		const key = itemKeyFor(item);
 		itemByKey[key] = item;
 		itemKeyOptions.push(key);
-		for (const bc of item.barcodes || []) {
-			if (!bc.barcode || seenBarcodes.has(bc.barcode)) continue;
-			seenBarcodes.add(bc.barcode);
-			const desc = bc.uom ? `${bc.barcode} — ${item.sku} (${bc.uom})` : `${bc.barcode} — ${item.sku}`;
-			barcodeOptions.push({ label: escape(desc), value: bc.barcode });
-		}
 	}
 
 	function sortedUomsDesc(item) {
@@ -123,16 +114,6 @@ function show_pr_label_dialog(frm, data) {
 		return choices.find((u) => u.uom === item.default_inventory_uom) || choices[0];
 	}
 
-	function pickBarcodeForUom(item, preferredUom) {
-		const list = item?.barcodes || [];
-		if (!list.length) return null;
-		if (preferredUom) {
-			const exact = list.find((b) => b.uom && b.uom === preferredUom);
-			if (exact) return exact;
-		}
-		return list[0];
-	}
-
 	function buildItemInfoText(item) {
 		if (!item) return "";
 		const parts = [
@@ -141,31 +122,16 @@ function show_pr_label_dialog(frm, data) {
 		];
 		if (item.batch_no) parts.push(`Batch: ${item.batch_no}`);
 		parts.push(`${__("Sisa Kuota Serial")}: ${fmtNum(item.remaining_stock_qty)} ${item.stock_uom}`);
-		if (item.barcodes && item.barcodes.length) {
-			const bcList = item.barcodes
-				.map((b) => (b.uom ? `${b.barcode} (${b.uom})` : b.barcode))
-				.join(", ");
-			parts.push(`${__("Barcodes Item")}: ${bcList}`);
-		} else {
-			parts.push(`${__("Barcodes Item")}: ${__("Belum ada di tabel Barcodes")}`);
-		}
 		return parts.join(" | ");
 	}
 
 	function buildDefaultRow(item, forcedMode = null) {
 		const key = itemKeyFor(item);
-		const hasBarcodes = (item.barcodes || []).length > 0;
-		const rem = Number(item.remaining_stock_qty) || 0;
-
-		let mode = forcedMode;
-		if (!mode) {
-			mode = hasBarcodes ? MODE_BARCODE : MODE_MOTHER;
-		}
+		const mode = forcedMode || MODE_BARCODE;
 
 		const row = {
 			item_key: key,
 			label_mode: mode,
-			barcode: "",
 			uom: item.po_uom || item.stock_uom,
 			label_count: 1,
 			expiry_date: item.expiry_date || "",
@@ -183,23 +149,8 @@ function show_pr_label_dialog(frm, data) {
 	function applyModeDefaults(row, item, mode) {
 		if (!item) return;
 		const rem = Number(item.remaining_stock_qty) || 0;
-
-		if (mode === MODE_BARCODE) {
-			const picked = pickBarcodeForUom(item, row.uom || item.po_uom);
-			row.barcode = picked ? picked.barcode : "";
-			row.uom = (picked && picked.uom) || item.po_uom || item.stock_uom;
-			const cf = itemUomFactor(item, row.uom);
-			const est =
-				picked && picked.uom && cf && cf > 0
-					? Math.round(item.stock_qty / cf)
-					: Math.ceil(item.po_qty || 1);
-			row.label_count = Math.max(1, Math.min(500, est || 1));
-			row.conversion_factor = cf || 1;
-			return;
-		}
-
-		row.barcode = "";
 		const desc = sortedUomsDesc(item);
+
 		if (mode === MODE_MOTHER) {
 			const fit =
 				desc.find(
@@ -223,19 +174,18 @@ function show_pr_label_dialog(frm, data) {
 			return;
 		}
 
-		// MODE_UNIT
-		const unitUom = item.default_inventory_uom || item.po_uom || item.stock_uom;
-		const cf = itemUomFactor(item, unitUom) || 1;
+		// MODE_BARCODE (serialized Product QR Unit)
+		const unitUom = item.po_uom || item.default_inventory_uom || item.stock_uom;
+		const cf = itemUomFactor(item, unitUom) || item.po_conversion_factor || 1;
 		const count = rem >= cf - 1e-6 ? Math.floor((rem + 1e-6) / cf) : 1;
 		row.uom = unitUom;
 		row.conversion_factor = cf;
-		row.label_count = Math.max(1, count);
+		row.label_count = Math.max(1, Math.min(500, count));
 	}
 
 	const initialRows = [];
 	for (const item of data.items) {
-		const hasBarcodes = (item.barcodes || []).length > 0;
-		if (hasBarcodes || Number(item.remaining_stock_qty) > 1e-6) {
+		if (Number(item.remaining_stock_qty) > 1e-6) {
 			initialRows.push(buildDefaultRow(item));
 		}
 	}
@@ -276,7 +226,6 @@ function show_pr_label_dialog(frm, data) {
 				Object.assign(doc, defaults);
 				refreshRowFields(this.grid_row, [
 					"label_mode",
-					"barcode",
 					"uom",
 					"label_count",
 					"expiry_date",
@@ -302,18 +251,8 @@ function show_pr_label_dialog(frm, data) {
 				const doc = this.doc;
 				const item = itemByKey[doc.item_key];
 				if (!item) return;
-				if (doc.label_mode === MODE_BARCODE && !(item.barcodes || []).length) {
-					frappe.show_alert({
-						message: __(
-							"Item {0} belum memiliki barcode di tabel Barcodes. Gunakan Barcode Parent.",
-							[escape(item.sku)]
-						),
-						indicator: "orange",
-					});
-				}
 				applyModeDefaults(doc, item, doc.label_mode);
 				refreshRowFields(this.grid_row, [
-					"barcode",
 					"uom",
 					"label_count",
 					"conversion_factor",
@@ -335,15 +274,6 @@ function show_pr_label_dialog(frm, data) {
 				const doc = this.doc;
 				const item = itemByKey[doc.item_key];
 				if (!item || !doc.uom) return;
-				if (doc.label_mode === MODE_BARCODE) {
-					const matched = (item.barcodes || []).find((b) => b.uom && b.uom === doc.uom);
-					if (matched && matched.barcode !== doc.barcode) {
-						doc.barcode = matched.barcode;
-						refreshRowFields(this.grid_row, ["barcode"]);
-					}
-					updateQuotaSummary();
-					return;
-				}
 				const knownCf = itemUomFactor(item, doc.uom);
 				if (doc.label_mode === MODE_MOTHER) {
 					if (knownCf && knownCf > 0) {
@@ -366,7 +296,11 @@ function show_pr_label_dialog(frm, data) {
 					}
 				} else if (knownCf && knownCf > 0) {
 					doc.conversion_factor = knownCf;
-					refreshRowFields(this.grid_row, ["conversion_factor"]);
+					const rem = Number(item.remaining_stock_qty) || 0;
+					if (rem >= knownCf - 1e-6) {
+						doc.label_count = Math.max(1, Math.min(500, Math.floor((rem + 1e-6) / knownCf)));
+					}
+					refreshRowFields(this.grid_row, ["conversion_factor", "label_count"]);
 				}
 				updateQuotaSummary();
 			},
@@ -442,31 +376,9 @@ function show_pr_label_dialog(frm, data) {
 			columns: 2,
 		},
 		{
-			fieldname: "barcode",
-			fieldtype: "Select",
-			label: __("Barcode Item"),
-			options: barcodeOptions,
-			depends_on: `eval:doc.label_mode=='${MODE_BARCODE}'`,
-			onchange() {
-				const doc = this.doc;
-				const item = itemByKey[doc.item_key];
-				if (!item || !doc.barcode) return;
-				const matched = (item.barcodes || []).find((b) => b.barcode === doc.barcode);
-				if (matched && matched.uom) {
-					doc.uom = matched.uom;
-					const cf = itemUomFactor(item, matched.uom);
-					if (cf && cf > 0) {
-						doc.label_count = Math.max(1, Math.min(500, Math.round(item.stock_qty / cf) || 1));
-					}
-					refreshRowFields(this.grid_row, ["uom", "label_count"]);
-				}
-				updateQuotaSummary();
-			},
-		},
-		{
 			fieldname: "item_info",
 			fieldtype: "Small Text",
-			label: __("Info Item & Barcodes"),
+			label: __("Info Item"),
 			read_only: 1,
 		},
 		{
@@ -474,7 +386,7 @@ function show_pr_label_dialog(frm, data) {
 			fieldtype: "Float",
 			label: __("Isi 1 Satuan (dalam Stock UOM)"),
 			default: 1,
-			depends_on: `eval:doc.label_mode=='${MODE_UNIT}'`,
+			depends_on: `eval:doc.label_mode=='${MODE_BARCODE}'`,
 			onchange() {
 				updateQuotaSummary();
 			},
@@ -555,42 +467,6 @@ function show_pr_label_dialog(frm, data) {
 					return;
 				}
 
-				if (r.label_mode === MODE_BARCODE) {
-					if (count > 500) {
-						frappe.msgprint(
-							__("Baris #{0} ({1}): Maksimal 500 label per baris untuk Barcode Item.", [rowNum, escape(item.sku)])
-						);
-						return;
-					}
-					const code = String(r.barcode || "").trim();
-					const validBarcode = (item.barcodes || []).some((b) => b.barcode === code);
-					if (!code || !validBarcode) {
-						const validList = (item.barcodes || []).map((b) => b.barcode).join(", ");
-						frappe.msgprint(
-							validList
-								? __("Baris #{0} ({1}): Barcode tidak cocok dengan tabel Barcodes item ini. Pilihan valid: {2}", [
-										rowNum,
-										escape(item.sku),
-										escape(validList),
-								  ])
-								: __("Baris #{0} ({1}): Item ini belum memiliki barcode di tabel Barcodes. Ubah Mode ke Barcode Parent.", [
-										rowNum,
-										escape(item.sku),
-								  ])
-						);
-						return;
-					}
-					payloadPlans.push({
-						row: item.row,
-						label_type: "Item Barcode",
-						label_count: count,
-						barcode: code,
-						uom: r.uom || undefined,
-						expiry_date: r.expiry_date || undefined,
-					});
-					continue;
-				}
-
 				if (!r.uom) {
 					frappe.msgprint(__("Baris #{0} ({1}): UOM wajib diisi.", [rowNum, escape(item.sku)]));
 					return;
@@ -621,6 +497,12 @@ function show_pr_label_dialog(frm, data) {
 						expiry_date: r.expiry_date || undefined,
 					});
 				} else {
+					if (count > 500) {
+						frappe.msgprint(
+							__("Baris #{0} ({1}): Maksimal 500 label per baris untuk Barcode Item.", [rowNum, escape(item.sku)])
+						);
+						return;
+					}
 					const cf = Number(r.conversion_factor);
 					if (!Number.isFinite(cf) || cf <= 0) {
 						frappe.msgprint(
@@ -683,7 +565,7 @@ function show_pr_label_dialog(frm, data) {
 			const item = itemByKey[r.item_key];
 			const count = Math.max(0, Math.round(Number(r.label_count) || 0));
 			totalLabels += count;
-			if (!item || r.label_mode === MODE_BARCODE) continue;
+			if (!item) continue;
 			const perLabel =
 				r.label_mode === MODE_MOTHER
 					? Math.max(1, Math.round(Number(r.child_qty) || 1)) *

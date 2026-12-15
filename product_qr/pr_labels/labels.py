@@ -621,6 +621,67 @@ def create_mother_labels(
 	}
 
 
+@frappe.whitelist(methods=["POST"])
+def create_unit_labels(
+	item_code,
+	uom=None,
+	conversion_factor=None,
+	label_count=1,
+	batch_no=None,
+	receipt_date=None,
+	expiry_date=None,
+):
+	"""Create standalone serialized Unit (Barcode Item) Product QR Serials directly from Item form."""
+	if not frappe.has_permission(SERIAL_DOCTYPE, "create"):
+		frappe.throw(_("Tidak ada izin membuat Product QR Serial."), frappe.PermissionError)
+	if not item_code or not frappe.db.exists("Item", item_code):
+		frappe.throw(_("Item {0} tidak ditemukan.").format(item_code or ""))
+	if batch_no and frappe.db.get_value("Batch", batch_no, "item") != item_code:
+		frappe.throw(_("Batch {0} tidak cocok dengan Item {1}.").format(batch_no, item_code))
+
+	label_count = _parse_positive_int(label_count, _("Jumlah Barcode Item"), maximum=500)
+	item_meta = _item_uoms(item_code)
+	uom_str = str(uom or item_meta["stock_uom"] or "").strip()
+	resolved_uom = frappe.db.get_value("UOM", uom_str, "name")
+	if not resolved_uom:
+		frappe.throw(_("UOM Barcode Item tidak valid."))
+
+	if conversion_factor is not None and str(conversion_factor).strip() != "":
+		cf = _parse_positive_float(conversion_factor, _("Isi 1 Satuan dalam Stock UOM"))
+	else:
+		matched = next((u for u in item_meta["available_uoms"] if u["uom"] == resolved_uom), None)
+		cf = flt(matched["conversion_factor"], 6) if matched else 1.0
+
+	receipt_iso = _parse_iso_date(receipt_date, _("Tanggal Terima"), required=False)
+	expiry_iso = _parse_iso_date(expiry_date, _("Tanggal EXP"), required=False)
+
+	labels = []
+	for _idx in range(label_count):
+		doc = frappe.get_doc(
+			{
+				"doctype": SERIAL_DOCTYPE,
+				"item_code": item_code,
+				"batch_no": batch_no or None,
+				"label_type": "Unit",
+				"uom": resolved_uom,
+				"conversion_factor": cf,
+				"reference_doctype": "Item",
+				"reference_name": item_code,
+				"receipt_date": receipt_iso,
+				"expiry_date": expiry_iso,
+			}
+		).insert()
+		labels.append(_serialize_label_for_print(doc, item_meta=item_meta))
+
+	return {
+		"source": "Manual Unit",
+		"item_code": item_code,
+		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
+		"labels": labels,
+	}
+
+
 def _resolve_mother(mother_identifier, *, lock=False):
 	raw = str(mother_identifier or "").strip()
 	if not raw:
