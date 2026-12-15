@@ -24,7 +24,7 @@ test('QZ timeout defaults, clamps, persists and resets without changing label ou
   assert.equal(saveLayout({ qzTimeout: 12, width: 60 }, s).qzTimeout, 12)
   assert.equal(loadLayout(s).qzTimeout, 12)
   assert.equal(loadLayout(s).width, 60)
-  assert.deepEqual(buildLayoutZpl(originalData, { qzTimeout: 12 }), [originalZpl])
+  assert.deepEqual(buildLayoutZpl(originalData, { qzTimeout: 12, font: '0' }), [originalZpl])
   resetLayout(s)
   assert.equal(normalizeLayout(loadLayout(s)).qzTimeout, 8)
 })
@@ -36,31 +36,74 @@ test('preview and test-print sample is Dough Ropi Butter without a TEST name suf
   assert.doesNotMatch(SAMPLE_LABEL_DATA.item_name, /test/i)
 })
 
-test('original hardcoded ZPL is the default before save, after save and after reset', () => {
+test('default font renders open-top straight-stem 6 (^GFA) only for corner numbers and keeps everything else identical', async () => {
   const s = storage()
+  const withAdonan = { ...originalData, adonan_ke: 6, labels: [{ label_number: 8, adonan_ke: 6, qr_value: 'SKU-A-B01-S001' }] }
+  const defaultZpl = buildLayoutZpl(withAdonan, loadLayout(s))[0]
+  // Top-right sequence (8) and top-left adonan box (6) use bold geometric ^GFA graphics
+  // Row 0 of bold '6' is 0380 (straight diagonal top, empty top-right) vs row 0 of bold '8' 3F80 (closed oval top)
+  assert.match(defaultZpl, /\^FO384,28\^GFA,36,36,2,3F80/)
+  assert.match(defaultZpl, /\^FO13,19\^GB36,36,2\^FS\n\^FO26,28\^GFA,36,36,2,0380/)
+  // Everything else (product name, SKU, MFG, EXP) stays identical to classic ^A0N bold
+  assert.match(defaultZpl, /\^FO192,32\^A0N,26,26\^FDBread\^FS\n\^FO193,32\^A0N,26,26\^FDBread\^FS/)
+  assert.match(defaultZpl, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS\n\^FO193,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
+  assert.match(defaultZpl, /\^FO192,86\^A0N,21,21\^FDMFG : 19-10-26\^FS\n\^FO193,86\^A0N,21,21\^FDMFG : 19-10-26\^FS/)
+  assert.match(defaultZpl, /\^FO192,110\^A0N,21,21\^FDEXP : 18-11-26\^FS\n\^FO193,110\^A0N,21,21\^FDEXP : 18-11-26\^FS/)
+
+  // Independent cornerFontSize scales both corner numbers while keeping the adonan box at its default 36x36 size
+  const biggerCorner = buildLayoutZpl(withAdonan, { cornerFontSize: 10 })[0]
+  assert.match(biggerCorner, /\^FO378,28\^GFA,84,84,3,/)
+  assert.match(biggerCorner, /\^FO13,19\^GB36,36,2\^FS\n\^FO23,23\^GFA,84,84,3,/)
+  assert.match(biggerCorner, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
+
+  // DSEG14 Classic option renders bold 14-segment ^GFA digits for corner numbers and keeps body text classic
+  const dsegZpl = buildLayoutZpl(withAdonan, { font: 'DSEG14' })[0]
+  assert.match(dsegZpl, /\^FO383,28\^GFA,36,36,2,3FC03FC0E070/)
+  assert.match(dsegZpl, /\^FO13,19\^GB36,36,2\^FS\n\^FO25,28\^GFA,36,36,2,3FC03FC0E000/)
+  assert.match(dsegZpl, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
+  const dsegHtml = await buildLayoutHTML(withAdonan, { font: 'DSEG14' })
+  assert.match(dsegHtml, /'DSEG14 Classic'/)
+
+  // Monospace ZPL D option changes only the corner numbers to bold ^ADN (double-strike)
+  const monoZpl = buildLayoutZpl(withAdonan, { font: 'D' })[0]
+  assert.match(monoZpl, /\^FO355,28\^ADN,18,10\^FB40,1,0,R\^FD8\^FS\n\^FO356,28\^ADN,18,10\^FB40,1,0,R\^FD8\^FS/)
+  assert.match(monoZpl, /\^FO8,28\^ADN,18,10\^FB36,1,0,C\^FD6\^FS\n\^FO9,28\^ADN,18,10\^FB36,1,0,C\^FD6\^FS/)
+  assert.match(monoZpl, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
+
+  // Legacy font '0' stays byte-identical to original ZPL before save, after save and after reset
   const expected = [originalZpl]
+  assert.deepEqual(buildLayoutZpl(originalData, { font: '0' }), expected)
+  saveLayout({ ...LAYOUT_DEFAULTS, font: '0' }, s)
   assert.deepEqual(buildLayoutZpl(originalData, loadLayout(s)), expected)
-  saveLayout(LAYOUT_DEFAULTS, s)
-  assert.deepEqual(buildLayoutZpl(originalData, loadLayout(s)), expected)
-  saveLayout({ ...LAYOUT_DEFAULTS, printer: 'Dedicated label printer' }, s)
+  saveLayout({ ...LAYOUT_DEFAULTS, font: '0', printer: 'Dedicated label printer' }, s)
   assert.deepEqual(buildLayoutZpl(originalData, loadLayout(s)), expected)
   resetLayout(s)
-  assert.deepEqual(buildLayoutZpl(originalData, loadLayout(s)), expected)
+  assert.equal(normalizeLayout(loadLayout(s)).font, 'G')
+
+  // Browser HTML keeps Arial for body text and applies open-top geometric font only to corner numbers (.num / .adonan)
+  const defaultHtml = await buildLayoutHTML(withAdonan, {})
+  assert.match(defaultHtml, /font-family:Arial,sans-serif/)
+  assert.match(defaultHtml, /\.num,\.adonan\{font-family:'Century Gothic',Futura/)
+  assert.match(defaultHtml, /class="label-text num"[^>]*>8<\/div>/)
+  assert.match(defaultHtml, /class="adonan"[^>]*>6<\/div>/)
+  assert.match(defaultHtml, />MFG : 19-10-26<\/div>/)
+  const legacyHtml = await buildLayoutHTML(originalData, { font: '0' })
+  assert.doesNotMatch(legacyHtml, /\.num,\.adonan/)
 })
 
-test('original Dough prefix and double-strike anchors are preserved', () => {
+test('original Dough prefix and double-strike anchors are preserved under legacy font 0', () => {
   const data = { ...originalData, item_name_prefix: 'Dough', item_name_main: 'Chocolate' }
-  assert.deepEqual(buildLayoutZpl(data, LAYOUT_DEFAULTS), [originalDoughZpl])
-  const hidden = buildLayoutZpl(data, { showSku: false })[0]
+  assert.deepEqual(buildLayoutZpl(data, { ...LAYOUT_DEFAULTS, font: '0' }), [originalDoughZpl])
+  const hidden = buildLayoutZpl(data, { font: '0', showSku: false })[0]
   assert.equal(hidden, originalDoughZpl.replace(/^.*\^FDSKU : SKU-A\^FS\n/gm, ''))
 })
 
 test('overrides change only the requested legacy layout properties', () => {
   const base = originalZpl
-  assert.equal(buildLayoutZpl(originalData, { height: 30 })[0], base.replace('^LL160', '^LL240'))
-  assert.equal(buildLayoutZpl(originalData, { columns: 1 })[0], base.replace('^PW800', '^PW400'))
-  assert.equal(buildLayoutZpl(originalData, { width: 60 })[0], base.replace('^PW800', '^PW960'))
-  const moved = buildLayoutZpl(originalData, { margin: 1 })[0]
+  assert.equal(buildLayoutZpl(originalData, { font: '0', height: 30 })[0], base.replace('^LL160', '^LL240'))
+  assert.equal(buildLayoutZpl(originalData, { font: '0', columns: 1 })[0], base.replace('^PW800', '^PW400'))
+  assert.equal(buildLayoutZpl(originalData, { font: '0', width: 60 })[0], base.replace('^PW800', '^PW960'))
+  const moved = buildLayoutZpl(originalData, { font: '0', margin: 1 })[0]
   assert.match(moved, /\^FO76,40\^BQN,2,4/)
   assert.match(moved, /\^FO200,40\^A0N,26,26/)
   assert.match(moved, /SKU-A-B01-S001/)
@@ -139,8 +182,11 @@ test('specific reprints retain their original label ordinal in ZPL and browser o
     ]
   }
   const zpl = buildLayoutZpl(data, { columns: 2 })[0]
-  assert.match(zpl, /\^FO355,28\^A0N,18,18\^FB40,1,0,R\^FD5\^FS/)
-  assert.match(zpl, /\^FO755,28\^A0N,18,18\^FB40,1,0,R\^FD2\^FS/)
+  assert.match(zpl, /\^FO384,28\^GFA,36,36,2,/)
+  assert.match(zpl, /\^FO784,28\^GFA,36,36,2,/)
+  const zplD = buildLayoutZpl(data, { columns: 2, font: 'D' })[0]
+  assert.match(zplD, /\^FO355,28\^ADN,18,10\^FB40,1,0,R\^FD5\^FS/)
+  assert.match(zplD, /\^FO755,28\^ADN,18,10\^FB40,1,0,R\^FD2\^FS/)
   const html = await buildLayoutHTML(data, { columns: 2 })
   assert.match(html, />5<\/div>/)
   assert.match(html, />2<\/div>/)
@@ -150,23 +196,24 @@ test('adonan ke prints boxed top-left per label, follows QR offsets, absent keep
   const data = { ...originalData, adonan_ke: 7, labels: [
     { label_number: 1, adonan_ke: 7, qr_value: 'Q1' }, { label_number: 2, adonan_ke: 12, qr_value: 'Q2' }] }
   const zpl = buildLayoutZpl(data, {})[0]
-  assert.match(zpl, /\^FO13,22\^GB29,29,2\^FS\n\^FO8,28\^A0N,18,18\^FB29,1,0,C\^FD7\^FS\n\^FO9,28/)
-  assert.match(zpl, /\^FO413,22\^GB29,29,2\^FS\n\^FO408,28\^A0N,18,18\^FB29,1,0,C\^FD12\^FS/)
-  assert.match(buildLayoutZpl(data, { leftX: 1, leftY: 1 })[0], /\^FO21,30\^GB/)
+  assert.match(zpl, /\^FO13,19\^GB36,36,2\^FS\n\^FO26,28\^GFA,36,36,2,/)
+  assert.match(zpl, /\^FO413,19\^GB36,36,2\^FS\n\^FO420,28\^GFA,54,54,3,/)
+  assert.match(buildLayoutZpl(data, { leftX: 1, leftY: 1 })[0], /\^FO21,27\^GB/)
   // Square and proportional: a bigger font grows the box equally on both sides.
-  assert.match(buildLayoutZpl(data, { fontSize: 14.9 })[0], /\^GB58,58,4\^FS\n\^FO\d+,\d+\^A0N,36,36\^FB58,/)
-  assert.match(buildLayoutZpl(data, { dpi: 300 })[0], /\^GB43,43,3\^FS/)
-  assert.match(buildLayoutZpl({ ...originalData, adonan_ke: 3 }, {})[0], /\^FD3\^FS/, 'falls back to WO-level adonan')
-  assert.deepEqual(buildLayoutZpl({ ...originalData, adonan_ke: null }, {}), [originalZpl])
+  assert.match(buildLayoutZpl(data, { fontSize: 14.9 })[0], /\^GB72,72,4\^FS\n\^FO\d+,\d+\^GFA,108,108,3,/)
+  assert.match(buildLayoutZpl(data, { fontSize: 14.9, font: 'D' })[0], /\^GB72,72,4\^FS\n\^FO\d+,\d+\^ADN,36,20\^FB72,/)
+  assert.match(buildLayoutZpl(data, { dpi: 300 })[0], /\^GB54,54,3\^FS/)
+  assert.match(buildLayoutZpl({ ...originalData, adonan_ke: 3 }, { font: 'D' })[0], /\^FD3\^FS/, 'falls back to WO-level adonan')
+  assert.deepEqual(buildLayoutZpl({ ...originalData, adonan_ke: null }, { font: '0' }), [originalZpl])
   const html = await buildLayoutHTML(data, {})
-  assert.match(html, /class="adonan" style="left:1\.62\d*mm[^>]*border:[^>]*><\/div><div class="adonan" style="left:1\.00\d*mm[^>]*>7<\/div>/)
+  assert.match(html, /class="adonan" style="left:1\.62\d*mm[^>]*border:[^>]*><\/div><div class="adonan" style="left:1\.62\d*mm[^>]*>7<\/div>/)
   assert.match(html, /class="adonan"[^>]*>12<\/div>/)
 })
 
 test('left QR and right text offsets are independent and preserve the default golden', () => {
-  const left = buildLayoutZpl(originalData, { leftX: 1, leftY: -1 })[0]
+  const left = buildLayoutZpl(originalData, { font: '0', leftX: 1, leftY: -1 })[0]
   assert.equal(left, originalZpl.replace('^FO68,32^BQN', '^FO76,24^BQN'))
-  const right = buildLayoutZpl(originalData, { rightX: 1, rightY: 1 })[0]
+  const right = buildLayoutZpl(originalData, { font: '0', rightX: 1, rightY: 1 })[0]
   const expected = originalZpl.replace(/\^FO(\d+),(\d+)\^A0N/g, (_match, x, y) => `^FO${Number(x) + 8},${Number(y) + 8}^A0N`)
   assert.equal(right, expected)
   const negative = buildLayoutZpl(originalData, { leftX: -50, leftY: -50, rightX: -50, rightY: -50 })[0]
@@ -175,15 +222,15 @@ test('left QR and right text offsets are independent and preserve the default go
 })
 
 test('right content supports width, product wrapping, prefix size/visibility and single strike', () => {
-  const wrapped = buildLayoutZpl(originalData, { textWidth: 20, nameLines: 2 })[0]
+  const wrapped = buildLayoutZpl(originalData, { font: '0', textWidth: 20, nameLines: 2 })[0]
   assert.match(wrapped, /\^FO192,32\^A0N,26,26\^FB160,2,0,L\^FDBread/)
   assert.match(wrapped, /\^FO192,88\^A0N,21,21/)
   const data = { ...originalData, item_name_prefix: 'Dough', item_name_main: 'Chocolate' }
-  assert.equal(buildLayoutZpl(data, { showPrefix: false })[0], originalDoughZpl.replace(/^.*\^FDDough\^FS\n/gm, ''))
-  const prefix = buildLayoutZpl(data, { prefixFontSize: 8 })[0]
+  assert.equal(buildLayoutZpl(data, { font: '0', showPrefix: false })[0], originalDoughZpl.replace(/^.*\^FDDough\^FS\n/gm, ''))
+  const prefix = buildLayoutZpl(data, { font: '0', prefixFontSize: 8 })[0]
   assert.match(prefix, /\^FO192,32\^A0N,23,23\^FDDough/)
   assert.match(prefix, /\^FO355,28\^A0N,18,18/)
-  const thin = buildLayoutZpl(originalData, { bold: false })[0]
+  const thin = buildLayoutZpl(originalData, { font: '0', bold: false })[0]
   assert.doesNotMatch(thin, /\^FO193,|\^FO356,/)
   assert.match(thin, /\^FO192,32\^A0N,26,26\^FDBread/)
   assert.match(thin, /\^FO68,32\^BQN,2,4/)
@@ -192,10 +239,10 @@ test('right content supports width, product wrapping, prefix size/visibility and
 test('side settings are normalized, saved and restored without discarding older overrides', () => {
   const s = storage()
   const saved = saveLayout({ leftX: 1.5, leftY: -1, rightX: 2, rightY: 3, textWidth: 20,
-    nameLines: 2, prefixFontSize: 8, showPrefix: false, bold: false }, s)
+    nameLines: 2, prefixFontSize: 8, cornerFontSize: 10, showPrefix: false, bold: false, font: 'D' }, s)
   assert.deepEqual(loadLayout(s), saved)
   const invalid = normalizeLayout({ leftX: Infinity, leftY: -999, rightX: 999, rightY: '',
-    nameLines: 99, textWidth: '<script>', prefixFontSize: -1 })
+    nameLines: 99, textWidth: '<script>', prefixFontSize: -1, cornerFontSize: 99, font: 'X' })
   assert.equal(invalid.leftX, 0)
   assert.equal(invalid.leftY, -50)
   assert.equal(invalid.rightX, 50)
@@ -203,8 +250,10 @@ test('side settings are normalized, saved and restored without discarding older 
   assert.equal(invalid.textWidth, 0)
   assert.equal(invalid.nameLines, 4)
   assert.equal(invalid.prefixFontSize, 0)
+  assert.equal(invalid.cornerFontSize, 24)
+  assert.equal(invalid.font, 'G')
   resetLayout(s)
-  assert.deepEqual(buildLayoutZpl(originalData, loadLayout(s)), [originalZpl])
+  assert.deepEqual(buildLayoutZpl(originalData, { ...loadLayout(s), font: '0' }), [originalZpl])
 })
 
 test('HTML reflects the same independent side positions and right-side styles', async () => {
@@ -337,10 +386,10 @@ test('production print consumes saved layout without changing WO/extra request',
     await printLabels('WO-1', 2)
     assert.match(printed[0], /\^LL320/)
     assert.match(printed[0], /TEST-NOT-A-PRODUCTION-SERIAL/)
-    saveLayout({ ...LAYOUT_DEFAULTS, printer: 'LABEL' }, s)
+    saveLayout({ ...LAYOUT_DEFAULTS, font: '0', printer: 'LABEL' }, s)
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ message: originalData }) })
     await printLabels('WO-1', 2)
-    assert.deepEqual(printed, [originalZpl], 'Saving defaults must not switch production to another layout')
+    assert.deepEqual(printed, [originalZpl], 'Saving legacy font 0 defaults must keep legacy ZPL output')
   } finally {
     qz.security.setCertificatePromise = saved.cert
     qz.security.setSignaturePromise = saved.sign

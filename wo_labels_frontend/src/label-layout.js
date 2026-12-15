@@ -1,13 +1,20 @@
 import QRCode from 'qrcode'
 
 export const LAYOUT_KEY = 'product_qr:wo_label_layout:v1'
+export const LAYOUT_FONTS = Object.freeze([
+  { value: 'G', label: 'Angka 6 Lurus — Geometris' },
+  { value: 'DSEG14', label: 'DSEG14 Classic' },
+  { value: 'D', label: 'Monospace — ZPL D' },
+  { value: '0', label: 'Zebra Klasik — ZPL 0' }
+])
 export const LAYOUT_DEFAULTS = Object.freeze({
-  // Original ZPL: 400 dots/column, 160 dots high at 203 DPI; QR ^BQN,2,4.
-  // Point sizes round back to the original 21-dot and 26-dot fonts.
+  // Default ZPL: 400 dots/column, 160 dots high at 203 DPI; QR ^BQN,2,4.
+  // Only top-left (adonan) and top-right (sequence) numbers use open-top geometric digits (^GFA)
+  // with a straight stem on 6 (no downward hook) so 6 and 8 never look alike.
   printer: '', width: 50, height: 20, columns: 2, gap: 0, dpi: 203,
   margin: 0, qrSize: 16, fontSize: 7.45, productFontSize: 9.22, lineHeight: 1,
-  align: 'left', showSku: true, showMfg: true, showExp: true, showSequence: true, footer: '',
-  leftX: 0, leftY: 0, rightX: 0, rightY: 0, textWidth: 0, prefixFontSize: 0,
+  align: 'left', font: 'G', showSku: true, showMfg: true, showExp: true, showSequence: true, footer: '',
+  leftX: 0, leftY: 0, rightX: 0, rightY: 0, textWidth: 0, prefixFontSize: 0, cornerFontSize: 0,
   nameLines: 1, showPrefix: true, bold: true, qzTimeout: 8
 })
 export const LAYOUT_NUMBERS = [
@@ -28,6 +35,7 @@ export const LAYOUT_NUMBERS = [
   { key: 'rightY', label: 'Geser teks vertikal (mm)', min: -50, max: 50, step: 0.1 },
   { key: 'textWidth', label: 'Lebar area teks (mm; 0 = otomatis)', min: 0, max: 120, step: 0.5 },
   { key: 'prefixFontSize', label: 'Ukuran prefix (pt; 0 = otomatis)', min: 0, max: 18, step: 0.01 },
+  { key: 'cornerFontSize', label: 'Ukuran nomor pojok (pt; 0 = otomatis)', min: 0, max: 24, step: 0.5 },
   { key: 'nameLines', label: 'Maksimal baris nama produk', min: 1, max: 4, step: 1 }
 ]
 
@@ -45,6 +53,7 @@ export function normalizeLayout(raw = {}) {
   c.qzTimeout = Math.round(c.qzTimeout)
   c.dpi = [203, 300, 600].includes(Number(raw.dpi)) ? Number(raw.dpi) : 203
   c.align = ['left', 'center', 'right'].includes(raw.align) ? raw.align : 'left'
+  c.font = ['G', 'DSEG14', 'D', '0'].includes(raw.font) ? raw.font : LAYOUT_DEFAULTS.font
   for (const key of ['showSku', 'showMfg', 'showExp', 'showSequence', 'showPrefix', 'bold']) {
     if (raw[key] != null) c[key] = raw[key] === true || raw[key] === 1
   }
@@ -104,20 +113,30 @@ function geometry(c) {
   }
 }
 
+function cornerDotSize(c, g) {
+  return c.cornerFontSize > 0
+    ? Math.max(8, Math.round(c.cornerFontSize * c.dpi / 72))
+    : Math.round(18 * g.fontRatio)
+}
+
 function labelText(data, seq, c, g) {
   const parts = []
   const smallSize = Math.round(18 * g.fontRatio)
-  if (c.showSequence) parts.push({ x: g.sequenceX, y: g.sequenceY, size: smallSize, text: String(seq), sequence: true, lines: 1 })
+  const cornerSize = cornerDotSize(c, g)
+  const baseSeqW = g.unit(40)
+  const seqWidth = c.cornerFontSize > 0 ? Math.max(baseSeqW, Math.round(cornerSize * 2.6)) : baseSeqW
+  const seqX = Math.max(0, g.sequenceX + baseSeqW - seqWidth)
+  if (c.showSequence) parts.push({ x: seqX, y: g.sequenceY, size: cornerSize, width: seqWidth, text: String(seq), sequence: true, lines: 1 })
   let y = g.textY
-  const add = (text, size, lines = 1) => parts.push({ x: g.textX, y, size, text, lines })
+  const add = (text, size, lines = 1, extra = {}) => parts.push({ x: g.textX, y, size, text, lines, ...extra })
   if (data.item_name_prefix) {
     const prefixSize = c.prefixFontSize > 0 ? Math.round(c.prefixFontSize * c.dpi / 72) : smallSize
     if (c.showPrefix) add(data.item_name_prefix, prefixSize)
     y += Math.round(20 * prefixSize / 18 * c.lineHeight)
-    add(data.item_name_main || '', g.productSize, c.nameLines)
+    add(data.item_name_main || '', g.productSize, c.nameLines, { isProduct: true })
     y += Math.round((28 * g.productRatio + g.productSize * (c.nameLines - 1)) * c.lineHeight)
   } else {
-    add(data.item_name_main || data.item_name || '', g.productSize, c.nameLines)
+    add(data.item_name_main || data.item_name || '', g.productSize, c.nameLines, { isProduct: true })
     y += Math.round((30 * g.productRatio + g.productSize * (c.nameLines - 1)) * c.lineHeight)
   }
   // Hide a field without moving other original anchors.
@@ -133,16 +152,20 @@ function labelText(data, seq, c, g) {
 // QR, and follows the left (QR) offsets. Absent value => nothing printed.
 function adonanBox(value, c, g) {
   if (value == null || value === '') return null
-  const size = Math.round(18 * g.fontRatio)
-  // Square sized from the font (not DPI alone) so box, border and digits scale together.
-  const side = Math.round(size * 1.6)
-  const pad = Math.round((side - size) / 2)
-  // Text row lines up with the top-right sequence (y=28 in original dots).
+  const baseSize = Math.round(18 * g.fontRatio)
+  const size = cornerDotSize(c, g)
+  // Keep the box at its default size; cornerFontSize only scales the number inside it.
+  const side = Math.round(baseSize * 2)
+  const border = Math.max(1, Math.round(baseSize / 9))
+  const framePad = Math.round((side - baseSize) / 2)
+  const innerSize = Math.min(size, Math.max(8, side - border * 2 - g.unit(2)))
+  const pad = Math.round((side - innerSize) / 2)
+  // Box stays anchored to the default row (y=19 at 203 DPI default).
   const x = Math.max(0, g.unit(8) + g.shift + dots(c.leftX, c))
   return {
-    // Only the frame sits 5 dots right of the digits (requested placement).
-    x, boxX: x + g.unit(5), y: Math.max(0, g.unit(28) - pad + g.shift + dots(c.leftY, c)),
-    w: side, h: side, border: Math.max(1, Math.round(size / 9)), size, pad, text: String(value)
+    // Only the frame sits 5 dots right of the legacy ZPL font anchor.
+    x, boxX: x + g.unit(5), y: Math.max(0, g.unit(28) - framePad + g.shift + dots(c.leftY, c)),
+    w: side, h: side, border, size: innerSize, pad, text: String(value)
   }
 }
 
@@ -159,15 +182,126 @@ function textWidth(c, g) {
   return c.textWidth > 0 ? Math.max(1, Math.min(available, dots(c.textWidth, c))) : available
 }
 
+// Crisp 10x18 geometric bitmap digits: '6' has a straight diagonal top stem
+// with no downward hook, keeping 6 and 8 unmistakably distinct on 203+ DPI heads.
+const OPEN_TOP_DIGITS = Object.freeze({
+  0: ['..######..', '.########.', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '.########.', '..######..'],
+  1: ['....###...', '...####...', '..#####...', '.###.##...', '.##..##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.....##...', '.########.', '.########.'],
+  2: ['.#######..', '#########.', '##.....##.', '##.....##.', '.......##.', '.......##.', '......##..', '.....##...', '....##....', '...##.....', '..##......', '.##.......', '##........', '##........', '##........', '##........', '#########.', '#########.',],
+  3: ['.#######..', '#########.', '##.....##.', '.......##.', '.......##.', '.......##.', '......##..', '...#####..', '...#####..', '......##..', '.......##.', '.......##.', '.......##.', '.......##.', '##.....##.', '##.....##.', '#########.', '.#######..'],
+  4: ['.....###..', '....####..', '...##.##..', '..##..##..', '.##...##..', '##....##..', '##....##..', '##....##..', '##....##..', '##....##..', '##########', '##########', '......##..', '......##..', '......##..', '......##..', '......##..', '......##..'],
+  5: ['#########.', '#########.', '##........', '##........', '##........', '##........', '########..', '#########.', '.......##.', '.......##.', '.......##.', '.......##.', '.......##.', '.......##.', '##.....##.', '##.....##.', '#########.', '.#######..'],
+  6: ['......##..', '.....##...', '....##....', '...##.....', '..##......', '.##.......', '.##.......', '.#######..', '#########.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '.#######..', '..#####...'],
+  7: ['#########.', '#########.', '.......##.', '......##..', '......##..', '.....##...', '.....##...', '....##....', '....##....', '...##.....', '...##.....', '..##......', '..##......', '..##......', '..##......', '..##......', '..##......', '..##......'],
+  8: ['..######..', '.########.', '##......##', '##......##', '##......##', '##......##', '.########.', '..######..', '.########.', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '##......##', '.########.', '..######..'],
+  9: ['..#####...', '.#######..', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '##.....##.', '.########.', '..#######.', '......##..', '.....##...', '....##....', '...##.....', '..##......', '.##.......', '.##.......', '.##.......']
+})
+
+// Authentic 11x18 DSEG14 Classic 14-segment digits: beveled corners, split middle bar,
+// slashed 0, and flat open-top 6 (upper-right segment completely off).
+const DSEG14_DIGITS = Object.freeze({
+  0: ['..#######..', '..#######..', '##.......##', '##.....#.##', '##....##.##', '##....#..##', '##...##..##', '##...#...##', '...........', '...........', '##...#...##', '##..##...##', '##..#....##', '##.##....##', '##.#.....##', '##.......##', '..#######..', '..#######..'],
+  1: ['...........', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '...........', '...........', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '....##.....', '...........'],
+  2: ['..#######..', '..#######..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..###.###..', '..###.###..', '##.........', '##.........', '##.........', '##.........', '##.........', '##.........', '..#######..', '..#######..'],
+  3: ['..#######..', '..#######..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..###.###..', '..###.###..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..#######..', '..#######..'],
+  4: ['...........', '...........', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..###.###..', '..###.###..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '...........', '...........'],
+  5: ['..#######..', '..#######..', '##.........', '##.........', '##.........', '##.........', '##.........', '##.........', '..###.###..', '..###.###..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..#######..', '..#######..'],
+  6: ['..#######..', '..#######..', '##.........', '##.........', '##.........', '##.........', '##.........', '##.........', '..###.###..', '..###.###..', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..#######..', '..#######..'],
+  7: ['..#######..', '..#######..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '...........', '...........', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '...........', '...........'],
+  8: ['..#######..', '..#######..', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..###.###..', '..###.###..', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..#######..', '..#######..'],
+  9: ['..#######..', '..#######..', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '##.......##', '..###.###..', '..###.###..', '.........##', '.........##', '.........##', '.........##', '.........##', '.........##', '..#######..', '..#######..']
+})
+
+function renderBitmapDigitsGfa(text, targetH, maxW, font, bold = true, boldShift = 1) {
+  const chars = String(text ?? '')
+  if (!/^[0-9]+$/.test(chars)) return null
+  const table = font === 'DSEG14' ? DSEG14_DIGITS : OPEN_TOP_DIGITS
+  const srcW = table[0][0].length
+  const srcH = table[0].length
+  const h = Math.max(12, Math.round(targetH))
+  const extraBold = bold ? Math.max(1, boldShift) : 0
+  const gap = chars.length > 1 ? Math.max(1, Math.round(2 * h / srcH)) : 0
+  const naturalW = Math.max(6, Math.round(srcW * h / srcH))
+  const availW = maxW > 0 ? Math.max(6, maxW - extraBold) : 0
+  const glyphW = availW > 0
+    ? Math.min(naturalW, Math.max(5, Math.floor((availW - gap * (chars.length - 1)) / chars.length)))
+    : naturalW
+  const baseWidth = glyphW * chars.length + gap * (chars.length - 1)
+  const width = baseWidth + extraBold
+  const bytesPerRow = Math.ceil(width / 8)
+  const totalBytes = bytesPerRow * h
+  const stride = glyphW + gap
+  const pixelOn = (x, srcY) => {
+    if (x < 0 || x >= baseWidth) return false
+    const ci = Math.floor(x / stride)
+    const gx = x - ci * stride
+    if (ci >= chars.length || gx >= glyphW) return false
+    const srcX = Math.min(srcW - 1, Math.floor(gx * srcW / glyphW))
+    return table[chars[ci]][srcY][srcX] === '#'
+  }
+  let hex = ''
+  for (let y = 0; y < h; y++) {
+    const srcY = Math.min(srcH - 1, Math.floor(y * srcH / h))
+    for (let b = 0; b < bytesPerRow; b++) {
+      let byte = 0
+      for (let bit = 0; bit < 8; bit++) {
+        const x = b * 8 + bit
+        if (x >= width) continue
+        if (pixelOn(x, srcY) || (extraBold > 0 && pixelOn(x - extraBold, srcY))) {
+          byte |= 1 << (7 - bit)
+        }
+      }
+      hex += byte.toString(16).padStart(2, '0').toUpperCase()
+    }
+  }
+  return { width, height: h, gfa: `^GFA,${totalBytes},${totalBytes},${bytesPerRow},${hex}^FS\n` }
+}
+
+function zplDigitFont(size, text, maxW, font) {
+  if (font === '0') return { cmd: `^A0N,${size},${size}`, height: size }
+  const len = String(text ?? '').length
+  if (size >= 34) {
+    const m = Math.max(2, Math.round(size / 18))
+    if (len * 12 * m <= maxW) return { cmd: `^ADN,${18 * m},${10 * m}`, height: 18 * m }
+  }
+  if (size >= 26 && len * 16 <= maxW) {
+    return { cmd: '^AFN,26,13', height: 26 }
+  }
+  return { cmd: '^ADN,18,10', height: 18 }
+}
+
+function htmlDigitFontFamily(font) {
+  if (font === 'DSEG14') return "'DSEG14 Classic','DSEG14Classic','Century Gothic',monospace"
+  if (font === 'D') return "'DejaVu Sans Mono',Consolas,'Liberation Mono','Courier New',monospace"
+  return "'Century Gothic',Futura,'URW Gothic','Avant Garde',sans-serif"
+}
+
 export function buildLayoutZpl(data, raw) {
   const c = normalizeLayout(raw)
   const g = geometry(c)
   const jobs = []
+  const isGraphicDigitFont = c.font === 'G' || c.font === 'DSEG14'
+  const drawClassic = (x, y, size, fb, value) => {
+    const strike = dx => `^FO${dx},${y}^A0N,${size},${size}${fb}${field(value)}`
+    return strike(x) + (c.bold ? strike(x + g.unit(1)) : '')
+  }
   const text = (part, offset) => {
+    const maxW = part.sequence ? (part.width || g.unit(40)) : textWidth(c, g)
     const useBlock = c.textWidth > 0 || part.lines > 1 || c.align !== 'left'
-    const fb = part.sequence ? `^FB${g.unit(40)},1,0,R` : !useBlock ? '' : `^FB${textWidth(c, g)},${part.lines},0,${{ left: 'L', center: 'C', right: 'R' }[c.align]}`
-    const draw = x => `^FO${x},${part.y}^A0N,${part.size},${part.size}${fb}${field(part.text)}`
-    return draw(offset + part.x) + (c.bold ? draw(offset + part.x + g.unit(1)) : '')
+    const fb = part.sequence ? `^FB${maxW},1,0,R` : !useBlock ? '' : `^FB${maxW},${part.lines},0,${{ left: 'L', center: 'C', right: 'R' }[c.align]}`
+    if (part.sequence && isGraphicDigitFont) {
+      const graphic = renderBitmapDigitsGfa(part.text, part.size, maxW, c.font, c.bold, g.unit(1))
+      if (graphic) {
+        const gx = Math.max(offset, offset + part.x + maxW - graphic.width)
+        return `^FO${gx},${part.y}${graphic.gfa}`
+      }
+    }
+    if (c.font !== '0' && part.sequence) {
+      const df = zplDigitFont(part.size, part.text, maxW, c.font)
+      const draw = dx => `^FO${dx},${part.y}${df.cmd}${fb}${field(part.text)}`
+      return draw(offset + part.x) + (c.bold ? draw(offset + part.x + g.unit(1)) : '')
+    }
+    return drawClassic(offset + part.x, part.y, part.size, fb, part.text)
   }
   for (let start = 0; start < data.labels.length; start += c.columns) {
     // Round the original 400-dot column first: 2 columns must be exactly 800,
@@ -180,9 +314,19 @@ export function buildLayoutZpl(data, raw) {
       if (parts[0]?.sequence) job += text(parts.shift(), offset)
       const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
       if (box) {
-        const x = offset + box.x
-        const draw = dx => `^FO${dx},${box.y + box.pad}^A0N,${box.size},${box.size}^FB${box.w},1,0,C${field(box.text)}`
-        job += `^FO${offset + box.boxX},${box.y}^GB${box.w},${box.h},${box.border}^FS\n` + draw(x) + (c.bold ? draw(x + g.unit(1)) : '')
+        const frame = `^FO${offset + box.boxX},${box.y}^GB${box.w},${box.h},${box.border}^FS\n`
+        const innerMaxW = Math.max(8, box.w - box.border * 2 - g.unit(4))
+        const graphic = isGraphicDigitFont ? renderBitmapDigitsGfa(box.text, box.size, innerMaxW, c.font, c.bold, g.unit(1)) : null
+        if (graphic) {
+          const gx = offset + box.boxX + Math.round((box.w - graphic.width) / 2)
+          const gy = box.y + Math.round((box.h - graphic.height) / 2)
+          job += frame + `^FO${gx},${gy}${graphic.gfa}`
+        } else {
+          const x = offset + box.x
+          const df = zplDigitFont(box.size, box.text, box.w, c.font)
+          const draw = dx => `^FO${dx},${box.y + box.pad}${df.cmd}^FB${box.w},1,0,C${field(box.text)}`
+          job += frame + draw(x) + (c.bold ? draw(x + g.unit(1)) : '')
+        }
       }
       job += `^FO${offset + g.qrX},${g.qrY}^BQN,2,${g.qrScale}${field(`QA,${label.qr_value}`)}`
       for (const part of parts) job += text(part, offset)
@@ -196,6 +340,8 @@ export async function buildLayoutHTML(data, raw) {
   const c = normalizeLayout(raw)
   const g = geometry(c)
   const mm = n => n * 25.4 / c.dpi
+  const digitFont = htmlDigitFontFamily(c.font)
+  const digitCss = c.font === '0' ? '' : `.num,.adonan{font-family:${digitFont};font-variant-numeric:tabular-nums slashed-zero;font-weight:${c.bold ? 700 : 400}}`
   const rows = []
   for (let start = 0; start < data.labels.length; start += c.columns) {
     const labels = await Promise.all(data.labels.slice(start, start + c.columns).map(async (label, col) => {
@@ -203,14 +349,16 @@ export async function buildLayoutHTML(data, raw) {
       const qr = await QRCode.toString(label.qr_value, { ...qrOptions, type: 'svg' })
       const qrWidth = QRCode.create(label.qr_value, qrOptions).modules.size * g.qrScale
       const text = labelText(data, label.label_number ?? start + col + 1, c, g).map(part => {
-        const width = part.sequence ? g.unit(40) : textWidth(c, g)
+        const width = part.sequence ? (part.width || g.unit(40)) : textWidth(c, g)
         const wraps = part.lines > 1
         const bounded = wraps || (!part.sequence && c.textWidth > 0)
-        return `<div class="label-text" style="left:${mm(part.x)}mm;top:${mm(part.y)}mm;font-size:${mm(part.size)}mm;width:${mm(width)}mm;text-align:${part.sequence ? 'right' : c.align};font-weight:${c.bold ? 700 : 400};white-space:${wraps ? 'normal' : 'nowrap'};${bounded ? `overflow-wrap:anywhere;max-height:${mm(part.size * part.lines)}mm;overflow:hidden;` : ''}">${escapeHtml(part.text)}</div>`
+        const cls = part.sequence && c.font !== '0' ? 'label-text num' : 'label-text'
+        const weight = c.bold ? 700 : 400
+        return `<div class="${cls}" style="left:${mm(part.x)}mm;top:${mm(part.y)}mm;font-size:${mm(part.size)}mm;width:${mm(width)}mm;text-align:${part.sequence ? 'right' : c.align};font-weight:${weight};white-space:${wraps ? 'normal' : 'nowrap'};${bounded ? `overflow-wrap:anywhere;max-height:${mm(part.size * part.lines)}mm;overflow:hidden;` : ''}">${escapeHtml(part.text)}</div>`
       }).join('')
       const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
       const boxPos = left => `left:${mm(left)}mm;top:${mm(box.y)}mm;width:${mm(box.w)}mm;height:${mm(box.h)}mm`
-      const boxHtml = box ? `<div class="adonan" style="${boxPos(box.boxX)};border:${mm(box.border)}mm solid #000"></div><div class="adonan" style="${boxPos(box.x)};font-size:${mm(box.size)}mm;font-weight:${c.bold ? 700 : 400}">${escapeHtml(box.text)}</div>` : ''
+      const boxHtml = box ? `<div class="adonan" style="${boxPos(box.boxX)};border:${mm(box.border)}mm solid #000"></div><div class="adonan" style="${boxPos(c.font === 'G' || c.font === 'DSEG14' ? box.boxX : box.x)};font-size:${mm(box.size)}mm;font-weight:${c.bold ? 700 : 400}">${escapeHtml(box.text)}</div>` : ''
       return `<article>${boxHtml}<div class="qr" style="left:${mm(g.qrX)}mm;top:${mm(g.qrY)}mm;width:${mm(qrWidth)}mm;height:${mm(qrWidth)}mm">${qr}</div>${text}</article>`
     }))
     rows.push(`<section>${labels.join('')}</section>`)
@@ -220,7 +368,7 @@ export async function buildLayoutHTML(data, raw) {
     @page{size:${paper}mm ${c.height}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif;color:#000}
     section{width:${paper}mm;height:${c.height}mm;display:flex;gap:${c.gap}mm;break-after:page;page-break-after:always}section:last-child{break-after:auto;page-break-after:auto}
     article{width:${c.width}mm;height:${c.height}mm;position:relative;overflow:hidden;flex-shrink:0;background:white}
-    .qr,.label-text,.adonan{position:absolute}.adonan{display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;line-height:1}.qr svg{width:100%;height:100%;display:block}.label-text{font-family:Arial,sans-serif;font-weight:700;line-height:1;white-space:nowrap}
+    .qr,.label-text,.adonan{position:absolute}.adonan{display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;line-height:1}.qr svg{width:100%;height:100%;display:block}.label-text{font-family:Arial,sans-serif;font-weight:700;line-height:1;white-space:nowrap}${digitCss}
     @media screen{body{background:#eee}section{margin-bottom:4px}}
     </style></head><body>${rows.join('')}</body></html>`
 }

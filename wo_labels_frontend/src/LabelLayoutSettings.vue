@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { QrCode } from 'lucide-vue-next'
-import { LAYOUT_DEFAULTS, LAYOUT_NUMBERS, loadLayout, normalizeLayout, saveLayout, resetLayout } from './label-layout.js'
+import { LAYOUT_DEFAULTS, LAYOUT_FONTS, LAYOUT_NUMBERS, loadLayout, normalizeLayout, saveLayout, resetLayout } from './label-layout.js'
 import { inspectLabelPrinters, printTestLabel } from './qz-tray.js'
 import { describeLabelPrinter } from './label-printer-status.js'
 
@@ -20,7 +20,8 @@ const destination = computed(() => describeLabelPrinter({ selected: draft.value.
 const leftFields = LAYOUT_NUMBERS.filter(f => ['leftX', 'leftY', 'qrSize'].includes(f.key))
 const textFields = LAYOUT_NUMBERS.filter(f => ['rightX', 'rightY', 'textWidth', 'prefixFontSize', 'fontSize', 'productFontSize', 'lineHeight', 'nameLines'].includes(f.key))
 const timeoutField = LAYOUT_NUMBERS.find(f => f.key === 'qzTimeout')
-const mediaFields = LAYOUT_NUMBERS.filter(f => f !== timeoutField && !leftFields.includes(f) && !textFields.includes(f))
+const cornerSizeField = LAYOUT_NUMBERS.find(f => f.key === 'cornerFontSize')
+const mediaFields = LAYOUT_NUMBERS.filter(f => f !== timeoutField && f !== cornerSizeField && !leftFields.includes(f) && !textFields.includes(f))
 async function run(action, success) {
   if (busy.value) return
   busy.value = true
@@ -142,6 +143,16 @@ onMounted(refresh)
             <div v-for="f in textFields" :key="f.key" class="field">
               <label :for="`pqr-${f.key}`">{{ f.label }}</label>
               <input :id="`pqr-${f.key}`" v-model.number="draft[f.key]" class="input" type="number" :min="f.min" :max="f.max" :step="f.step">
+            </div>
+            <div class="field">
+              <label for="pqr-font">Font nomor pojok</label>
+              <select id="pqr-font" v-model="draft.font" class="input">
+                <option v-for="item in LAYOUT_FONTS" :key="item.value" :value="item.value">{{ item.label }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label :for="`pqr-${cornerSizeField.key}`">{{ cornerSizeField.label }}</label>
+              <input :id="`pqr-${cornerSizeField.key}`" v-model.number="draft[cornerSizeField.key]" class="input" type="number" :min="cornerSizeField.min" :max="cornerSizeField.max" :step="cornerSizeField.step">
             </div>
             <div class="field">
               <label for="pqr-align">Perataan teks</label>

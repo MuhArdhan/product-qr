@@ -1,64 +1,64 @@
-import { reactive as be, unref as E, openBlock as g, createElementBlock as k, createElementVNode as o, createVNode as ie, createTextVNode as U, createCommentVNode as D, ref as A, computed as z, watch as ee, nextTick as te, Fragment as $, toDisplayString as y, withModifiers as G, withDirectives as q, vModelSelect as M, vModelText as V, renderList as R, onMounted as me, normalizeClass as ge } from "vue";
-import { Printer as ke, QrCode as ve } from "lucide-vue-next";
-import { g as ye, a as he, b as we, n as J, l as B, c as le, S as Ce, L as ne, d as W, s as Se, r as xe } from "./label-layout-DRPTv2NI.js";
-function Ae(p) {
+import { reactive as be, unref as P, openBlock as m, createElementBlock as k, createElementVNode as o, createVNode as ie, createTextVNode as q, createCommentVNode as z, ref as _, computed as M, watch as ee, nextTick as te, Fragment as H, toDisplayString as h, withModifiers as W, withDirectives as N, vModelSelect as V, vModelText as R, renderList as j, onMounted as me, normalizeClass as ke } from "vue";
+import { Printer as ge, QrCode as ve } from "lucide-vue-next";
+import { g as ye, a as he, b as we, n as J, l as B, c as le, S as Ce, L as ne, d as Q, e as Se, s as xe, r as Ae } from "./label-layout-Rmu913dD.js";
+function Pe(p) {
   return !!p?.displayUom && p.displayUom !== p.stockUom && Number.isFinite(p.qtyInPack) && p.qtyInPack > 0;
 }
 function ue(p) {
   return p.skipPrepacking ? p.postpacking : p.prepacking;
 }
-function Pe(p) {
-  const u = Number(ue(p)?.goodQty), c = Ae(p) ? p.qtyInPack : 1;
-  return Math.max(1, Math.ceil(u / c - 1e-8));
+function _e(p) {
+  const l = Number(ue(p)?.goodQty), c = Pe(p) ? p.qtyInPack : 1;
+  return Math.max(1, Math.ceil(l / c - 1e-8));
 }
-function re(p, u, c) {
-  const t = Number(u), v = Number(c);
-  if (u === "" || c === "" || !Number.isInteger(t) || !Number.isInteger(v)) return [];
-  const [w, e] = t <= v ? [t, v] : [v, t];
-  return [...new Set(p.map((n) => Number(n.label_number)))].filter((n) => n >= w && n <= e).sort((n, r) => n - r);
+function re(p, l, c) {
+  const t = Number(l), v = Number(c);
+  if (l === "" || c === "" || !Number.isInteger(t) || !Number.isInteger(v)) return [];
+  const [C, e] = t <= v ? [t, v] : [v, t];
+  return [...new Set(p.map((n) => Number(n.label_number)))].filter((n) => n >= C && n <= e).sort((n, r) => n - r);
 }
 const O = be({ workOrder: "", labelCount: 0, afterSave: "" });
-function _e(p, u, c = "") {
-  O.workOrder = p, O.labelCount = u, O.afterSave = c;
+function Le(p, l, c = "") {
+  O.workOrder = p, O.labelCount = l, O.afterSave = c;
 }
-const ce = (p, u) => {
+const ce = (p, l) => {
   const c = p.__vccOpts || p;
-  for (const [t, v] of u)
+  for (const [t, v] of l)
     c[t] = v;
   return c;
-}, Le = {
+}, Te = {
   key: 0,
   class: "toolbar ws-label-actions"
-}, Te = {
+}, Ee = {
   __name: "WorkOrderLabelButton",
   props: { workOrder: { type: Object, required: !0 } },
   setup(p) {
-    return (u, c) => E(ue)(p.workOrder)?.confirmed ? (g(), k("div", Le, [
+    return (l, c) => P(ue)(p.workOrder)?.confirmed ? (m(), k("div", Te, [
       o("button", {
         class: "btn ws-label-print",
         type: "button",
-        onClick: c[0] || (c[0] = (t) => E(_e)(p.workOrder.id, E(Pe)(p.workOrder)))
+        onClick: c[0] || (c[0] = (t) => P(Le)(p.workOrder.id, P(_e)(p.workOrder)))
       }, [
-        ie(E(ke), {
+        ie(P(ge), {
           size: 14,
           "stroke-width": 2
         }),
-        c[1] || (c[1] = U(" Cetak Label ", -1))
+        c[1] || (c[1] = q(" Cetak Label ", -1))
       ])
-    ])) : D("", !0);
+    ])) : z("", !0);
   }
-}, ln = /* @__PURE__ */ ce(Te, [["__scopeId", "data-v-c9012b16"]]);
-function Ee(p) {
+}, bn = /* @__PURE__ */ ce(Ee, [["__scopeId", "data-v-f7673d35"]]);
+function Ne(p) {
   throw new Error('Could not dynamically require "' + p + '". Please configure the dynamicRequireTargets or/and ignoreDynamicRequires option of @rollup/plugin-commonjs appropriately for this require call to work.');
 }
 var K = { exports: {} };
-const Ne = {}, Oe = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+const Oe = {}, qe = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
-  default: Ne
-}, Symbol.toStringTag, { value: "Module" })), Ue = /* @__PURE__ */ ye(Oe);
+  default: Oe
+}, Symbol.toStringTag, { value: "Module" })), Ue = /* @__PURE__ */ ye(qe);
 var ae;
-function qe() {
-  return ae || (ae = 1, (function(p, u) {
+function Fe() {
+  return ae || (ae = 1, (function(p, l) {
     var c = (function() {
       Array.isArray || (Array.isArray = function(e) {
         return Object.prototype.toString.call(e) === "[object Array]";
@@ -296,7 +296,7 @@ function qe() {
                 s == null ? t.log.allay("No promise found for returned response") : a.error != null ? s.reject(new Error(a.error)) : s.resolve(a.result), delete t.websocket.pendingCalls[a.uid];
               };
               function n(r) {
-                r === void 0 && (r = null), w.api.getVersion().then(function(a) {
+                r === void 0 && (r = null), C.api.getVersion().then(function(a) {
                   t.websocket.connection.version = a, t.websocket.connection.semver = a.toLowerCase().replace(/-rc\./g, "-rc").split(/[\\+\\.-]/g);
                   for (var s = 0; s < t.websocket.connection.semver.length; s++) {
                     try {
@@ -534,7 +534,7 @@ function qe() {
             if (!(typeof self > "u")) {
               if (self.lna && self.lna.detectLna)
                 return self.lna;
-              if (typeof Ee == "function")
+              if (typeof Ne == "function")
                 try {
                   return require("lna");
                 } catch (e) {
@@ -730,15 +730,15 @@ function qe() {
               t.websocket.dataPromise("websocket.getNetworkInfo", {
                 hostname: e,
                 port: n
-              }, r, a).then(function(S) {
-                f(typeof s < "u" ? s(S) : S);
+              }, r, a).then(function(x) {
+                f(typeof s < "u" ? s(x) : x);
               }, b);
             }) : t.tools.promise(function(f, b) {
               t.websocket.dataPromise("networking.device", {
                 hostname: e,
                 port: n
-              }, r, a).then(function(S) {
-                f({ ipAddress: S.ip, macAddress: S.mac });
+              }, r, a).then(function(x) {
+                f({ ipAddress: x.ip, macAddress: x.mac });
               }, b);
             });
           },
@@ -822,21 +822,21 @@ function qe() {
               3329325298
             ], r = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225], a = e.length / 4 + 2, s = Math.ceil(a / 16), f = new Array(s), b = 0; b < s; b++) {
               f[b] = new Array(16);
-              for (var S = 0; S < 16; S++)
-                f[b][S] = e.charCodeAt(b * 64 + S * 4) << 24 | e.charCodeAt(b * 64 + S * 4 + 1) << 16 | e.charCodeAt(b * 64 + S * 4 + 2) << 8 | e.charCodeAt(b * 64 + S * 4 + 3);
+              for (var x = 0; x < 16; x++)
+                f[b][x] = e.charCodeAt(b * 64 + x * 4) << 24 | e.charCodeAt(b * 64 + x * 4 + 1) << 16 | e.charCodeAt(b * 64 + x * 4 + 2) << 8 | e.charCodeAt(b * 64 + x * 4 + 3);
             }
             f[s - 1][14] = (e.length - 1) * 8 / Math.pow(2, 32), f[s - 1][14] = Math.floor(f[s - 1][14]), f[s - 1][15] = (e.length - 1) * 8 & 4294967295;
-            for (var x = new Array(64), P, _, T, h, L, H, C, d, b = 0; b < s; b++) {
+            for (var A = new Array(64), S, E, L, w, T, $, D, y, b = 0; b < s; b++) {
               for (var i = 0; i < 16; i++)
-                x[i] = f[b][i];
+                A[i] = f[b][i];
               for (var i = 16; i < 64; i++)
-                x[i] = t.SHA._dev1(x[i - 2]) + x[i - 7] + t.SHA._dev0(x[i - 15]) + x[i - 16] & 4294967295;
-              P = r[0], _ = r[1], T = r[2], h = r[3], L = r[4], H = r[5], C = r[6], d = r[7];
+                A[i] = t.SHA._dev1(A[i - 2]) + A[i - 7] + t.SHA._dev0(A[i - 15]) + A[i - 16] & 4294967295;
+              S = r[0], E = r[1], L = r[2], w = r[3], T = r[4], $ = r[5], D = r[6], y = r[7];
               for (var i = 0; i < 64; i++) {
-                var N = d + t.SHA._sig1(L) + t.SHA._ch(L, H, C) + n[i] + x[i], j = t.SHA._sig0(P) + t.SHA._maj(P, _, T);
-                d = C, C = H, H = L, L = h + N & 4294967295, h = T, T = _, _ = P, P = N + j & 4294967295;
+                var d = y + t.SHA._sig1(T) + t.SHA._ch(T, $, D) + n[i] + A[i], I = t.SHA._sig0(S) + t.SHA._maj(S, E, L);
+                y = D, D = $, $ = T, T = w + d & 4294967295, w = L, L = E, E = S, S = d + I & 4294967295;
               }
-              r[0] = r[0] + P & 4294967295, r[1] = r[1] + _ & 4294967295, r[2] = r[2] + T & 4294967295, r[3] = r[3] + h & 4294967295, r[4] = r[4] + L & 4294967295, r[5] = r[5] + H & 4294967295, r[6] = r[6] + C & 4294967295, r[7] = r[7] + d & 4294967295;
+              r[0] = r[0] + S & 4294967295, r[1] = r[1] + E & 4294967295, r[2] = r[2] + L & 4294967295, r[3] = r[3] + w & 4294967295, r[4] = r[4] + T & 4294967295, r[5] = r[5] + $ & 4294967295, r[6] = r[6] + D & 4294967295, r[7] = r[7] + y & 4294967295;
             }
             return t.SHA._hexStr(r[0]) + t.SHA._hexStr(r[1]) + t.SHA._hexStr(r[2]) + t.SHA._hexStr(r[3]) + t.SHA._hexStr(r[4]) + t.SHA._hexStr(r[5]) + t.SHA._hexStr(r[6]) + t.SHA._hexStr(r[7]);
           },
@@ -898,9 +898,9 @@ function qe() {
         }, this.setPrinter(e), this.reconfigure(n);
       }
       v.prototype.print = function(e, n, r) {
-        w.print(this, e, n, r);
+        C.print(this, e, n, r);
       };
-      var w = {
+      var C = {
         /**
          * Calls related specifically to the web socket connection.
          * @namespace qz.websocket
@@ -964,13 +964,13 @@ function qe() {
                   e.host[a] = t.tools.appendSurf(e.host[a]);
               t.websocket.shutdown = !1;
               var s = function(f) {
-                var b = !1, S = function() {
+                var b = !1, x = function() {
                   b || (b = !0, e && f < e.retries ? s(f + 1) : (t.websocket.connection = null, r.apply(null, arguments)));
-                }, x = function() {
-                  var P = t.tools.extend({}, t.websocket.connectConfig, e);
-                  t.websocket.setup.findConnection(P, n, S);
+                }, A = function() {
+                  var S = t.tools.extend({}, t.websocket.connectConfig, e);
+                  t.websocket.setup.findConnection(S, n, x);
                 };
-                f == 0 ? x() : setTimeout(x, e.delay * 1e3);
+                f == 0 ? A() : setTimeout(A, e.delay * 1e3);
               };
               s(0);
             });
@@ -1323,42 +1323,42 @@ function qe() {
           arguments.length >= 3 && (typeof arguments[2] == "boolean" ? (r = arguments[2], arguments.length >= 5 && (a = arguments[3], s = arguments[4])) : arguments.length >= 4 && (a = arguments[2], s = arguments[3]), a && !Array.isArray(a) && (a = [a]), s && !Array.isArray(s) && (s = [s])), Array.isArray(e) || (e = [e]), Array.isArray(n[0]) || (n = [n]);
           for (var f = 0; f < n.length; f++)
             t.tools.relative(n[f]), t.compatible.data(n[f]);
-          for (var b = function(h) {
-            var L = {
-              printer: h.config.getPrinter(),
-              options: h.config.getOptions(),
-              data: h.data
+          for (var b = function(w) {
+            var T = {
+              printer: w.config.getPrinter(),
+              options: w.config.getOptions(),
+              data: w.data
             };
-            return t.websocket.dataPromise("print", L, h.signature, h.timestamp);
-          }, S = [], x = 0; x < e.length || x < n.length; x++)
-            (function(h) {
-              var L = {
-                config: e[Math.min(h, e.length - 1)],
-                data: n[Math.min(h, n.length - 1)],
-                signature: a[h],
-                timestamp: s[h]
+            return t.websocket.dataPromise("print", T, w.signature, w.timestamp);
+          }, x = [], A = 0; A < e.length || A < n.length; A++)
+            (function(w) {
+              var T = {
+                config: e[Math.min(w, e.length - 1)],
+                data: n[Math.min(w, n.length - 1)],
+                signature: a[w],
+                timestamp: s[w]
               };
-              S.push(function() {
-                return b(L);
+              x.push(function() {
+                return b(T);
               });
-            })(x);
-          var P = null;
+            })(A);
+          var S = null;
           if (r) {
-            var _ = [];
-            P = function(h) {
-              _.push(h);
-            }, S.push(function() {
-              return t.tools.promise(function(h, L) {
-                _.length ? L(_) : h();
+            var E = [];
+            S = function(w) {
+              E.push(w);
+            }, x.push(function() {
+              return t.tools.promise(function(w, T) {
+                E.length ? T(E) : w();
               });
             });
           }
-          var T = null;
-          return S.reduce(function(h, L) {
-            return T = h.catch(P).then(L), T;
-          }, t.tools.promise(function(h) {
-            h();
-          })), T;
+          var L = null;
+          return x.reduce(function(w, T) {
+            return L = w.catch(S).then(T), L;
+          }, t.tools.promise(function(w) {
+            w();
+          })), L;
         },
         /**
          * Calls related to interaction with serial ports.
@@ -2349,29 +2349,29 @@ function qe() {
          */
         version: t.VERSION
       };
-      return w;
+      return C;
     })();
     (function() {
       p.exports = c;
     })();
   })(K)), K.exports;
 }
-var Fe = qe();
-const I = /* @__PURE__ */ he(Fe);
+var Ie = Fe();
+const F = /* @__PURE__ */ he(Ie);
 let oe;
 const se = {
-  async print(p, u) {
-    const c = await we(p, u);
+  async print(p, l) {
+    const c = await we(p, l);
     oe?.remove();
     const t = document.createElement("iframe");
     oe = t, t.title = "Cetak label Work Order", t.setAttribute("aria-hidden", "true"), t.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0";
     try {
-      await new Promise((v, w) => {
-        const e = setTimeout(() => w(new Error("Halaman cetak browser tidak selesai dimuat.")), 15e3);
+      await new Promise((v, C) => {
+        const e = setTimeout(() => C(new Error("Halaman cetak browser tidak selesai dimuat.")), 15e3);
         t.onload = () => {
           clearTimeout(e), v();
         }, t.onerror = () => {
-          clearTimeout(e), w(new Error("Gagal memuat halaman cetak browser."));
+          clearTimeout(e), C(new Error("Gagal memuat halaman cetak browser."));
         }, t.srcdoc = c, document.body.appendChild(t);
       }), t.contentWindow.addEventListener("afterprint", () => t.remove(), { once: !0 }), t.contentWindow.focus(), t.contentWindow.print();
     } catch (v) {
@@ -2379,10 +2379,10 @@ const se = {
     }
   }
 };
-async function Ie(p) {
-  const u = J(p || B());
-  await X(null, { layoutTest: !0, timeoutSeconds: u.qzTimeout });
-  const [c, t] = await Promise.allSettled([I.printers.find(), I.printers.getDefault()]);
+async function $e(p) {
+  const l = J(p || B());
+  await X(null, { layoutTest: !0, timeoutSeconds: l.qzTimeout });
+  const [c, t] = await Promise.allSettled([F.printers.find(), F.printers.getDefault()]);
   if (c.status === "rejected") throw c.reason;
   return {
     printers: Array.isArray(c.value) ? c.value : c.value ? [c.value] : [],
@@ -2390,21 +2390,21 @@ async function Ie(p) {
   };
 }
 async function He(p) {
-  const u = J(p), c = le(Ce, u);
-  await X(null, { layoutTest: !0, timeoutSeconds: u.qzTimeout });
-  const t = u.printer || await I.printers.getDefault();
-  return await I.print(I.configs.create(t, { encoding: "UTF-8" }), c), t;
+  const l = J(p), c = le(Ce, l);
+  await X(null, { layoutTest: !0, timeoutSeconds: l.qzTimeout });
+  const t = l.printer || await F.printers.getDefault();
+  return await F.print(F.configs.create(t, { encoding: "UTF-8" }), c), t;
 }
-function de(p, u) {
+function de(p, l) {
   try {
     const t = JSON.parse(p?._server_messages || "[]").map((v) => JSON.parse(v).message).filter(Boolean).join(" ");
     if (t) return t;
   } catch {
   }
-  return u;
+  return l;
 }
 async function De(p) {
-  const u = await fetch("/api/method/product_qr.wo_labels.labels.get_existing_label_numbers", {
+  const l = await fetch("/api/method/product_qr.wo_labels.labels.get_existing_label_numbers", {
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
@@ -2413,19 +2413,19 @@ async function De(p) {
       "X-Frappe-CSRF-Token": window.csrf_token || ""
     },
     body: JSON.stringify({ name: p })
-  }), c = await u.json();
-  if (!u.ok) throw new Error(de(c, "Gagal memuat nomor urut label yang sudah terbit"));
+  }), c = await l.json();
+  if (!l.ok) throw new Error(de(c, "Gagal memuat nomor urut label yang sudah terbit"));
   return c.message || [];
 }
-function $e(p, { layoutTest: u = !1 } = {}) {
-  I.security.setCertificatePromise(async () => {
-    const c = u ? "/api/method/product_qr.wo_labels.qz_signing.layout_certificate" : `/api/method/product_qr.wo_labels.qz_signing.certificate?work_order=${encodeURIComponent(p)}`, t = await fetch(c, {
+function ze(p, { layoutTest: l = !1 } = {}) {
+  F.security.setCertificatePromise(async () => {
+    const c = l ? "/api/method/product_qr.wo_labels.qz_signing.layout_certificate" : `/api/method/product_qr.wo_labels.qz_signing.certificate?work_order=${encodeURIComponent(p)}`, t = await fetch(c, {
       cache: "no-store"
     });
     if (!t.ok) throw new Error("Sertifikat QZ Tray belum tersedia atau akses ditolak");
     return (await t.json()).message;
-  }, { rejectOnFailure: !0 }), I.security.setSignatureAlgorithm("SHA512"), I.security.setSignaturePromise(async (c) => {
-    const t = await fetch(u ? "/api/method/product_qr.wo_labels.qz_signing.layout_sign" : "/api/method/product_qr.wo_labels.qz_signing.sign", {
+  }, { rejectOnFailure: !0 }), F.security.setSignatureAlgorithm("SHA512"), F.security.setSignaturePromise(async (c) => {
+    const t = await fetch(l ? "/api/method/product_qr.wo_labels.qz_signing.layout_sign" : "/api/method/product_qr.wo_labels.qz_signing.sign", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -2433,23 +2433,23 @@ function $e(p, { layoutTest: u = !1 } = {}) {
       },
       credentials: "same-origin",
       cache: "no-store",
-      body: JSON.stringify(u ? { request: c } : { work_order: p, request: c })
+      body: JSON.stringify(l ? { request: c } : { work_order: p, request: c })
     });
     if (!t.ok) throw new Error("Gagal menandatangani permintaan QZ Tray");
     return (await t.json()).message;
   });
 }
-async function X(p, { layoutTest: u = !1, timeoutSeconds: c = B()?.qzTimeout } = {}) {
+async function X(p, { layoutTest: l = !1, timeoutSeconds: c = B()?.qzTimeout } = {}) {
   const t = J({ qzTimeout: c }).qzTimeout;
-  if ($e(p, { layoutTest: u }), !I.websocket.isActive()) {
+  if (ze(p, { layoutTest: l }), !F.websocket.isActive()) {
     let v;
     try {
       await Promise.race([
-        I.websocket.connect({ retries: 0 }),
-        new Promise((w, e) => {
+        F.websocket.connect({ retries: 0 }),
+        new Promise((C, e) => {
           v = setTimeout(() => {
             try {
-              Promise.resolve(I.websocket.disconnect()).catch(() => {
+              Promise.resolve(F.websocket.disconnect()).catch(() => {
               });
             } catch {
             }
@@ -2462,8 +2462,8 @@ async function X(p, { layoutTest: u = !1, timeoutSeconds: c = B()?.qzTimeout } =
     }
   }
 }
-async function ze(p, u = 0) {
-  const c = u && typeof u == "object" ? u : { extra: u }, t = { name: p, extra: c.extra ?? 0 };
+async function Me(p, l = 0) {
+  const c = l && typeof l == "object" ? l : { extra: l }, t = { name: p, extra: c.extra ?? 0 };
   c.appendCount !== void 0 && (t.append_count = c.appendCount), c.labelNumbers !== void 0 && (t.label_numbers = c.labelNumbers);
   const v = await fetch("/api/method/product_qr.wo_labels.labels.get_label_data", {
     method: "POST",
@@ -2473,10 +2473,10 @@ async function ze(p, u = 0) {
       "X-Frappe-CSRF-Token": window.csrf_token || ""
     },
     body: JSON.stringify(t)
-  }), w = await v.json();
+  }), C = await v.json();
   if (!v.ok)
-    throw new Error(de(w, "Gagal mengambil data label"));
-  const { message: e } = w;
+    throw new Error(de(C, "Gagal mengambil data label"));
+  const { message: e } = C;
   if (!e)
     throw new Error("Data label kosong");
   const n = e.labels?.length || 0;
@@ -2490,10 +2490,10 @@ async function ze(p, u = 0) {
     }
   try {
     await X(p, { timeoutSeconds: r?.qzTimeout });
-    const a = r?.printer || await I.printers.getDefault(), s = I.configs.create(a, {
+    const a = r?.printer || await F.printers.getDefault(), s = F.configs.create(a, {
       encoding: "UTF-8"
     });
-    return await I.print(s, le(e, r)), !0;
+    return await F.print(s, le(e, r)), !0;
   } catch (a) {
     console.error("QZ Tray Error:", a);
     try {
@@ -2503,93 +2503,93 @@ async function ze(p, u = 0) {
     }
   }
 }
-const Me = {
+const Ve = {
   key: 0,
   class: "label-print-note",
   role: "status"
-}, Re = { id: "label-print-title" }, Ve = ["disabled"], je = {
+}, je = { id: "label-print-title" }, Re = ["disabled"], Qe = {
   key: 0,
   class: "label-count-field"
-}, Qe = ["max"], Ge = {
+}, Ge = ["max"], We = {
   key: 1,
   class: "label-count-field"
-}, We = {
+}, Je = {
   key: 0,
   class: "label-print-note"
-}, Je = {
+}, Be = {
   key: 2,
   class: "label-count-field"
-}, Be = { class: "label-print-note" }, Ze = { key: 0 }, Ke = {
+}, Ze = { class: "label-print-note" }, Ke = { key: 0 }, Xe = {
   key: 0,
   class: "label-print-note"
-}, Xe = {
+}, Ye = {
   key: 1,
   class: "label-print-note warning"
-}, Ye = {
+}, et = {
   key: 2,
   class: "label-print-note"
-}, et = ["value"], tt = {
+}, tt = ["value"], nt = {
   key: 1,
   class: "label-range"
-}, nt = ["value"], rt = ["value"], at = {
+}, rt = ["value"], at = ["value"], ot = {
   key: 4,
   class: "label-print-note"
-}, ot = { key: 3 }, st = { key: 4 }, it = { key: 5 }, lt = {
+}, st = { key: 3 }, it = { key: 4 }, lt = { key: 5 }, ut = {
   key: 6,
   class: "label-print-note warning"
-}, ut = { class: "dlg-actions" }, ct = ["disabled"], dt = ["disabled"], ft = { id: "wo-label-error-title" }, pt = { class: "error-dialog-message" }, bt = {
+}, ct = { class: "dlg-actions" }, dt = ["disabled"], ft = ["disabled"], pt = { id: "wo-label-error-title" }, bt = { class: "error-dialog-message" }, mt = {
   key: 0,
   class: "error-dialog-details"
-}, mt = { class: "dlg-actions" }, gt = {
+}, kt = { class: "dlg-actions" }, gt = {
   __name: "WorkOrderLabelDialogs",
   setup(p) {
-    const u = A(null), c = A(null), t = A(null), v = A(null), w = A(""), e = A(!1), n = A("automatic"), r = A(1), a = A(0), s = A([]), f = A(""), b = A("single"), S = A(""), x = A(""), P = A(null), _ = A(!1), T = A("");
-    let h = 0;
-    const L = z(() => a.value !== "" && Number.isInteger(Number(a.value)) && Number(a.value) >= 0), H = z(() => r.value !== "" && Number.isInteger(Number(r.value)) && Number(r.value) >= 1 && Number(r.value) <= 1e4), C = z(() => Math.max(0, ...s.value.map((F) => Number(F.label_number) || 0))), d = z(() => b.value === "range" ? re(s.value, S.value, x.value) : re(s.value, f.value, f.value)), i = z(() => n.value === "automatic" ? O.labelCount + Number(a.value || 0) : n.value === "append" ? Number(r.value || 0) : d.value.length), N = z(() => n.value === "automatic" ? L.value && i.value >= 1 && i.value <= 1e4 : n.value === "append" ? s.value.length > 0 && H.value : i.value >= 1 && i.value <= 1e4);
-    function j() {
-      f.value = "", b.value = "single", S.value = "", x.value = "";
+    const l = _(null), c = _(null), t = _(null), v = _(null), C = _(""), e = _(!1), n = _("automatic"), r = _(1), a = _(0), s = _([]), f = _(""), b = _("single"), x = _(""), A = _(""), S = _(null), E = _(!1), L = _("");
+    let w = 0;
+    const T = M(() => a.value !== "" && Number.isInteger(Number(a.value)) && Number(a.value) >= 0), $ = M(() => r.value !== "" && Number.isInteger(Number(r.value)) && Number(r.value) >= 1 && Number(r.value) <= 1e4), D = M(() => Math.max(0, ...s.value.map((U) => Number(U.label_number) || 0))), y = M(() => b.value === "range" ? re(s.value, x.value, A.value) : re(s.value, f.value, f.value)), i = M(() => n.value === "automatic" ? O.labelCount + Number(a.value || 0) : n.value === "append" ? Number(r.value || 0) : y.value.length), d = M(() => n.value === "automatic" ? T.value && i.value >= 1 && i.value <= 1e4 : n.value === "append" ? s.value.length > 0 && $.value : i.value >= 1 && i.value <= 1e4);
+    function I() {
+      f.value = "", b.value = "single", x.value = "", A.value = "";
     }
-    async function fe(F = O.workOrder) {
-      if (!F) return;
-      w.value = "";
-      const l = ++h;
-      _.value = !0, T.value = "";
+    async function fe(U = O.workOrder) {
+      if (!U) return;
+      C.value = "";
+      const u = ++w;
+      E.value = !0, L.value = "";
       try {
-        const m = await De(F);
-        l === h && F === O.workOrder && (s.value = m?.labels || [], P.value = m?.adonan_ke ?? null);
-      } catch (m) {
-        l === h && (s.value = [], P.value = null, T.value = m.message || "Gagal memuat nomor urut label.");
+        const g = await De(U);
+        u === w && U === O.workOrder && (s.value = g?.labels || [], S.value = g?.adonan_ke ?? null);
+      } catch (g) {
+        u === w && (s.value = [], S.value = null, L.value = g.message || "Gagal memuat nomor urut label.");
       } finally {
-        l === h && (_.value = !1);
+        u === w && (E.value = !1);
       }
     }
-    ee(() => O.workOrder, (F) => {
-      F && (n.value = "automatic", r.value = 1, a.value = 0, s.value = [], j(), P.value = null, fe(F), te(() => {
-        u.value?.open || u.value?.showModal();
+    ee(() => O.workOrder, (U) => {
+      U && (n.value = "automatic", r.value = 1, a.value = 0, s.value = [], I(), S.value = null, fe(U), te(() => {
+        l.value?.open || l.value?.showModal();
       }));
-    }), ee(v, (F) => {
-      F && te(() => {
+    }), ee(v, (U) => {
+      U && te(() => {
         c.value?.open || c.value?.showModal(), t.value?.focus();
       });
     });
-    function Q() {
-      e.value || (u.value?.open && u.value.close(), h++, n.value = "automatic", r.value = 1, a.value = 0, s.value = [], j(), P.value = null, _.value = !1, T.value = "", O.workOrder = "", O.labelCount = 0, O.afterSave = "");
+    function G() {
+      e.value || (l.value?.open && l.value.close(), w++, n.value = "automatic", r.value = 1, a.value = 0, s.value = [], I(), S.value = null, E.value = !1, L.value = "", O.workOrder = "", O.labelCount = 0, O.afterSave = "");
     }
-    async function pe(F = "printer") {
-      const l = O.workOrder;
-      if (!(!l || !N.value || e.value)) {
+    async function pe(U = "printer") {
+      const u = O.workOrder;
+      if (!(!u || !d.value || e.value)) {
         e.value = !0;
         try {
-          const m = n.value === "automatic" ? { extra: Number(a.value) } : n.value === "append" ? { appendCount: Number(r.value) } : { labelNumbers: d.value };
-          F === "browser" && (m.output = "browser");
-          const Y = await ze(l, m);
-          Y?.browserFallback ? w.value = "Cetak QZ gagal. Dialog cetak browser dibuka; pilih printer atau Save as PDF. Periksa label yang mungkin sudah tercetak agar tidak rangkap." : Y?.browserPrint && (w.value = "Dialog cetak browser dibuka. Pilih printer atau Save as PDF; membatalkan dialog tidak menghapus label yang sudah terbit."), e.value = !1, Q();
-        } catch (m) {
+          const g = n.value === "automatic" ? { extra: Number(a.value) } : n.value === "append" ? { appendCount: Number(r.value) } : { labelNumbers: y.value };
+          U === "browser" && (g.output = "browser");
+          const Y = await Me(u, g);
+          Y?.browserFallback ? C.value = "Cetak QZ gagal. Dialog cetak browser dibuka; pilih printer atau Save as PDF. Periksa label yang mungkin sudah tercetak agar tidak rangkap." : Y?.browserPrint && (C.value = "Dialog cetak browser dibuka. Pilih printer atau Save as PDF; membatalkan dialog tidak menghapus label yang sudah terbit."), e.value = !1, G();
+        } catch (g) {
           v.value = {
-            title: F === "browser" ? "Cetak Browser Gagal" : "Cetak Label Gagal",
-            message: m.message || "Gagal terhubung ke QZ Tray atau printer.",
+            title: U === "browser" ? "Cetak Browser Gagal" : "Cetak Label Gagal",
+            message: g.message || "Gagal terhubung ke QZ Tray atau printer.",
             details: [],
-            hint: /sign|sertifikat|certificate/i.test(m.message || "") ? "Periksa sertifikat QZ Tray di komputer dan private key di server." : "Pastikan QZ Tray sedang berjalan di komputer Anda."
+            hint: /sign|sertifikat|certificate/i.test(g.message || "") ? "Periksa sertifikat QZ Tray di komputer dan private key di server." : "Pastikan QZ Tray sedang berjalan di komputer Anda."
           };
         } finally {
           e.value = !1;
@@ -2599,69 +2599,69 @@ const Me = {
     function Z() {
       c.value?.open && c.value.close(), v.value = null;
     }
-    return (F, l) => (g(), k($, null, [
-      w.value ? (g(), k("p", Me, y(w.value), 1)) : D("", !0),
+    return (U, u) => (m(), k(H, null, [
+      C.value ? (m(), k("p", Ve, h(C.value), 1)) : z("", !0),
       o("dialog", {
         ref_key: "labelPrintDialog",
-        ref: u,
+        ref: l,
         class: "dialog",
         "aria-labelledby": "label-print-title",
-        onCancel: G(Q, ["prevent"]),
-        onClick: G(Q, ["self"])
+        onCancel: W(G, ["prevent"]),
+        onClick: W(G, ["self"])
       }, [
-        o("h3", Re, y(E(O).afterSave ? `${E(O).afterSave} tersimpan` : "Cetak label?"), 1),
+        o("h3", je, h(P(O).afterSave ? `${P(O).afterSave} tersimpan` : "Cetak label?"), 1),
         o("p", null, [
-          l[8] || (l[8] = U("Cetak label untuk Work Order ", -1)),
-          o("strong", null, y(E(O).workOrder), 1),
-          l[9] || (l[9] = U("?", -1))
+          u[8] || (u[8] = q("Cetak label untuk Work Order ", -1)),
+          o("strong", null, h(P(O).workOrder), 1),
+          u[9] || (u[9] = q("?", -1))
         ]),
         o("p", null, [
-          l[10] || (l[10] = U("Usulan otomatis dari Good Qty dan UOM: ", -1)),
-          o("strong", null, y(E(O).labelCount) + " label", 1)
+          u[10] || (u[10] = q("Usulan otomatis dari Good Qty dan UOM: ", -1)),
+          o("strong", null, h(P(O).labelCount) + " label", 1)
         ]),
-        l[30] || (l[30] = o("label", { for: "label-count-mode" }, "Cara menentukan jumlah", -1)),
-        q(o("select", {
+        u[30] || (u[30] = o("label", { for: "label-count-mode" }, "Cara menentukan jumlah", -1)),
+        N(o("select", {
           id: "label-count-mode",
-          "onUpdate:modelValue": l[0] || (l[0] = (m) => n.value = m),
+          "onUpdate:modelValue": u[0] || (u[0] = (g) => n.value = g),
           class: "input label-dialog-select",
           style: { display: "block", width: "100%", "margin-top": "6px" }
         }, [
-          l[11] || (l[11] = o("option", { value: "automatic" }, "Otomatis dari Good Qty", -1)),
+          u[11] || (u[11] = o("option", { value: "automatic" }, "Otomatis dari Good Qty", -1)),
           o("option", {
             value: "append",
-            disabled: _.value || !s.value.length
-          }, "Tambah setelah cetak awal", 8, Ve),
-          l[12] || (l[12] = o("option", { value: "specific" }, "Pilih nomor urut label untuk cetak ulang", -1))
+            disabled: E.value || !s.value.length
+          }, "Tambah setelah cetak awal", 8, Re),
+          u[12] || (u[12] = o("option", { value: "specific" }, "Pilih nomor urut label untuk cetak ulang", -1))
         ], 512), [
-          [M, n.value]
+          [V, n.value]
         ]),
-        n.value === "automatic" ? (g(), k("div", je, [
-          l[13] || (l[13] = o("label", { for: "extra-label-count" }, "Label tambahan", -1)),
-          q(o("input", {
+        n.value === "automatic" ? (m(), k("div", Qe, [
+          u[13] || (u[13] = o("label", { for: "extra-label-count" }, "Label tambahan", -1)),
+          N(o("input", {
             id: "extra-label-count",
-            "onUpdate:modelValue": l[1] || (l[1] = (m) => a.value = m),
+            "onUpdate:modelValue": u[1] || (u[1] = (g) => a.value = g),
             type: "number",
             min: "0",
-            max: Math.max(0, 1e4 - E(O).labelCount),
+            max: Math.max(0, 1e4 - P(O).labelCount),
             step: "1",
             inputmode: "numeric",
             class: "input",
             style: { display: "block", width: "100%", "margin-top": "6px" }
-          }, null, 8, Qe), [
+          }, null, 8, Ge), [
             [
-              V,
+              R,
               a.value,
               void 0,
               { number: !0 }
             ]
           ]),
-          l[14] || (l[14] = o("p", { class: "label-print-note" }, "Jumlah awal mengikuti Good Qty.", -1))
-        ])) : D("", !0),
-        n.value === "append" ? (g(), k("div", Ge, [
-          l[15] || (l[15] = o("label", { for: "append-label-count" }, "Jumlah label lanjutan", -1)),
-          q(o("input", {
+          u[14] || (u[14] = o("p", { class: "label-print-note" }, "Jumlah awal mengikuti Good Qty.", -1))
+        ])) : z("", !0),
+        n.value === "append" ? (m(), k("div", We, [
+          u[15] || (u[15] = o("label", { for: "append-label-count" }, "Jumlah label lanjutan", -1)),
+          N(o("input", {
             id: "append-label-count",
-            "onUpdate:modelValue": l[2] || (l[2] = (m) => r.value = m),
+            "onUpdate:modelValue": u[2] || (u[2] = (g) => r.value = g),
             type: "number",
             min: "1",
             max: "10000",
@@ -2671,125 +2671,125 @@ const Me = {
             style: { display: "block", width: "100%", "margin-top": "6px" }
           }, null, 512), [
             [
-              V,
+              R,
               r.value,
               void 0,
               { number: !0 }
             ]
           ]),
-          H.value ? (g(), k("p", We, "Nomor baru: #" + y(C.value + 1) + "–#" + y(C.value + Number(r.value)) + " · setelah label awal yang sudah terbit.", 1)) : D("", !0)
-        ])) : D("", !0),
-        n.value === "specific" ? (g(), k("div", Je, [
-          l[26] || (l[26] = o("label", { for: "label-number-select" }, "Nomor urut label yang dicetak ulang", -1)),
-          o("p", Be, [
-            l[16] || (l[16] = U("Nomor urut terikat ke Work Order ini", -1)),
-            P.value !== null ? (g(), k("span", Ze, " · Adonan ke " + y(P.value), 1)) : D("", !0),
-            l[17] || (l[17] = U(".", -1))
+          $.value ? (m(), k("p", Je, "Nomor baru: #" + h(D.value + 1) + "–#" + h(D.value + Number(r.value)) + " · setelah label awal yang sudah terbit.", 1)) : z("", !0)
+        ])) : z("", !0),
+        n.value === "specific" ? (m(), k("div", Be, [
+          u[26] || (u[26] = o("label", { for: "label-number-select" }, "Nomor urut label yang dicetak ulang", -1)),
+          o("p", Ze, [
+            u[16] || (u[16] = q("Nomor urut terikat ke Work Order ini", -1)),
+            S.value !== null ? (m(), k("span", Ke, " · Adonan ke " + h(S.value), 1)) : z("", !0),
+            u[17] || (u[17] = q(".", -1))
           ]),
-          _.value ? (g(), k("p", Ke, "Memuat nomor urut label…")) : T.value ? (g(), k("p", Xe, y(T.value), 1)) : s.value.length ? (g(), k($, { key: 3 }, [
-            q(o("select", {
+          E.value ? (m(), k("p", Xe, "Memuat nomor urut label…")) : L.value ? (m(), k("p", Ye, h(L.value), 1)) : s.value.length ? (m(), k(H, { key: 3 }, [
+            N(o("select", {
               id: "reprint-mode-select",
-              "onUpdate:modelValue": l[3] || (l[3] = (m) => b.value = m),
+              "onUpdate:modelValue": u[3] || (u[3] = (g) => b.value = g),
               "aria-label": "Jenis cetak ulang",
               class: "input label-dialog-select",
               style: { display: "block", width: "100%", "margin-top": "6px" }
-            }, [...l[18] || (l[18] = [
+            }, [...u[18] || (u[18] = [
               o("option", { value: "single" }, "Satu nomor", -1),
               o("option", { value: "range" }, "Rentang nomor", -1)
             ])], 512), [
-              [M, b.value]
+              [V, b.value]
             ]),
-            b.value === "single" ? q((g(), k("select", {
+            b.value === "single" ? N((m(), k("select", {
               key: 0,
               id: "label-number-select",
-              "onUpdate:modelValue": l[4] || (l[4] = (m) => f.value = m),
+              "onUpdate:modelValue": u[4] || (u[4] = (g) => f.value = g),
               class: "input label-dialog-select",
               style: { display: "block", width: "100%", "margin-top": "6px" }
             }, [
-              l[19] || (l[19] = o("option", { value: "" }, "Pilih nomor label", -1)),
-              (g(!0), k($, null, R(s.value, (m) => (g(), k("option", {
-                key: m.label_number,
-                value: m.label_number
-              }, " Label #" + y(m.label_number) + " · Adonan ke " + y(m.adonan_ke ?? "—"), 9, et))), 128))
+              u[19] || (u[19] = o("option", { value: "" }, "Pilih nomor label", -1)),
+              (m(!0), k(H, null, j(s.value, (g) => (m(), k("option", {
+                key: g.label_number,
+                value: g.label_number
+              }, " Label #" + h(g.label_number) + " · Adonan ke " + h(g.adonan_ke ?? "—"), 9, tt))), 128))
             ], 512)), [
               [
-                M,
+                V,
                 f.value,
                 void 0,
                 { number: !0 }
               ]
-            ]) : (g(), k("div", tt, [
+            ]) : (m(), k("div", nt, [
               o("label", null, [
-                l[21] || (l[21] = U("Dari ", -1)),
-                q(o("select", {
+                u[21] || (u[21] = q("Dari ", -1)),
+                N(o("select", {
                   id: "label-range-from",
-                  "onUpdate:modelValue": l[5] || (l[5] = (m) => S.value = m),
+                  "onUpdate:modelValue": u[5] || (u[5] = (g) => x.value = g),
                   class: "input label-dialog-select"
                 }, [
-                  l[20] || (l[20] = o("option", { value: "" }, "#", -1)),
-                  (g(!0), k($, null, R(s.value, (m) => (g(), k("option", {
-                    key: m.label_number,
-                    value: m.label_number
-                  }, "#" + y(m.label_number), 9, nt))), 128))
+                  u[20] || (u[20] = o("option", { value: "" }, "#", -1)),
+                  (m(!0), k(H, null, j(s.value, (g) => (m(), k("option", {
+                    key: g.label_number,
+                    value: g.label_number
+                  }, "#" + h(g.label_number), 9, rt))), 128))
                 ], 512), [
                   [
-                    M,
-                    S.value,
+                    V,
+                    x.value,
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ]),
               o("label", null, [
-                l[23] || (l[23] = U("Sampai ", -1)),
-                q(o("select", {
+                u[23] || (u[23] = q("Sampai ", -1)),
+                N(o("select", {
                   id: "label-range-to",
-                  "onUpdate:modelValue": l[6] || (l[6] = (m) => x.value = m),
+                  "onUpdate:modelValue": u[6] || (u[6] = (g) => A.value = g),
                   class: "input label-dialog-select"
                 }, [
-                  l[22] || (l[22] = o("option", { value: "" }, "#", -1)),
-                  (g(!0), k($, null, R(s.value, (m) => (g(), k("option", {
-                    key: m.label_number,
-                    value: m.label_number
-                  }, "#" + y(m.label_number), 9, rt))), 128))
+                  u[22] || (u[22] = o("option", { value: "" }, "#", -1)),
+                  (m(!0), k(H, null, j(s.value, (g) => (m(), k("option", {
+                    key: g.label_number,
+                    value: g.label_number
+                  }, "#" + h(g.label_number), 9, at))), 128))
                 ], 512), [
                   [
-                    M,
-                    x.value,
+                    V,
+                    A.value,
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ])
             ]))
-          ], 64)) : (g(), k("p", Ye, "Belum ada label terbit untuk Work Order ini. Cetak otomatis dari Good Qty dahulu.")),
-          d.value.length ? (g(), k("p", at, [
-            l[24] || (l[24] = U("Dipilih: ", -1)),
-            o("strong", null, y(d.value.length === 1 ? `Label #${d.value[0]}` : `Label #${d.value[0]}–#${d.value.at(-1)} (${d.value.length} label)`), 1),
-            l[25] || (l[25] = U(". QR akan memakai mapping label yang sama.", -1))
-          ])) : D("", !0)
-        ])) : D("", !0),
-        N.value && n.value === "automatic" ? (g(), k("p", ot, [
-          l[27] || (l[27] = U("Total cetak otomatis: ", -1)),
-          o("strong", null, y(i.value) + " label", 1)
-        ])) : N.value && n.value === "append" ? (g(), k("p", st, [
-          l[28] || (l[28] = U("Label lanjutan: ", -1)),
-          o("strong", null, y(i.value) + " label", 1)
-        ])) : N.value && n.value === "specific" ? (g(), k("p", it, [
-          l[29] || (l[29] = U("Total cetak ulang: ", -1)),
-          o("strong", null, y(i.value) + " label", 1)
-        ])) : (g(), k("p", lt, y(n.value === "append" ? "Masukkan jumlah label lanjutan 1–10.000." : n.value === "specific" ? b.value === "range" ? "Pilih nomor awal dan akhir rentang label untuk dicetak ulang." : "Pilih satu nomor label untuk dicetak ulang." : "Masukkan jumlah ekstra bulat yang valid; batas 10.000 label per cetakan."), 1)),
-        o("div", ut, [
+          ], 64)) : (m(), k("p", et, "Belum ada label terbit untuk Work Order ini. Cetak otomatis dari Good Qty dahulu.")),
+          y.value.length ? (m(), k("p", ot, [
+            u[24] || (u[24] = q("Dipilih: ", -1)),
+            o("strong", null, h(y.value.length === 1 ? `Label #${y.value[0]}` : `Label #${y.value[0]}–#${y.value.at(-1)} (${y.value.length} label)`), 1),
+            u[25] || (u[25] = q(". QR akan memakai mapping label yang sama.", -1))
+          ])) : z("", !0)
+        ])) : z("", !0),
+        d.value && n.value === "automatic" ? (m(), k("p", st, [
+          u[27] || (u[27] = q("Total cetak otomatis: ", -1)),
+          o("strong", null, h(i.value) + " label", 1)
+        ])) : d.value && n.value === "append" ? (m(), k("p", it, [
+          u[28] || (u[28] = q("Label lanjutan: ", -1)),
+          o("strong", null, h(i.value) + " label", 1)
+        ])) : d.value && n.value === "specific" ? (m(), k("p", lt, [
+          u[29] || (u[29] = q("Total cetak ulang: ", -1)),
+          o("strong", null, h(i.value) + " label", 1)
+        ])) : (m(), k("p", ut, h(n.value === "append" ? "Masukkan jumlah label lanjutan 1–10.000." : n.value === "specific" ? b.value === "range" ? "Pilih nomor awal dan akhir rentang label untuk dicetak ulang." : "Pilih satu nomor label untuk dicetak ulang." : "Masukkan jumlah ekstra bulat yang valid; batas 10.000 label per cetakan."), 1)),
+        o("div", ct, [
           o("button", {
             class: "btn",
             disabled: e.value,
-            onClick: Q
-          }, "Nanti saja", 8, ct),
+            onClick: G
+          }, "Nanti saja", 8, dt),
           o("button", {
             class: "btn btn-primary",
-            disabled: !N.value || e.value,
-            onClick: l[7] || (l[7] = (m) => pe())
-          }, y(e.value ? "Memproses…" : "Ya, Cetak Label"), 9, dt)
+            disabled: !d.value || e.value,
+            onClick: u[7] || (u[7] = (g) => pe())
+          }, h(e.value ? "Memproses…" : "Ya, Cetak Label"), 9, ft)
         ])
       ], 544),
       o("dialog", {
@@ -2797,19 +2797,19 @@ const Me = {
         ref: c,
         class: "dialog error-dialog",
         "aria-labelledby": "wo-label-error-title",
-        onCancel: G(Z, ["prevent"]),
-        onClick: G(Z, ["self"])
+        onCancel: W(Z, ["prevent"]),
+        onClick: W(Z, ["self"])
       }, [
-        l[31] || (l[31] = o("div", {
+        u[31] || (u[31] = o("div", {
           class: "error-dialog-icon",
           "aria-hidden": "true"
         }, "!", -1)),
-        o("h2", ft, y(v.value?.title), 1),
-        o("p", pt, y(v.value?.message), 1),
-        v.value?.details?.length ? (g(), k("ul", bt, [
-          (g(!0), k($, null, R(v.value.details, (m) => (g(), k("li", { key: m }, y(m), 1))), 128))
-        ])) : D("", !0),
-        o("div", mt, [
+        o("h2", pt, h(v.value?.title), 1),
+        o("p", bt, h(v.value?.message), 1),
+        v.value?.details?.length ? (m(), k("ul", mt, [
+          (m(!0), k(H, null, j(v.value.details, (g) => (m(), k("li", { key: g }, h(g), 1))), 128))
+        ])) : z("", !0),
+        o("div", kt, [
           o("button", {
             ref_key: "errorClose",
             ref: t,
@@ -2820,339 +2820,375 @@ const Me = {
       ], 544)
     ], 64));
   }
-}, un = /* @__PURE__ */ ce(gt, [["__scopeId", "data-v-dea34345"]]);
-function kt({ selected: p = "", printers: u = [], defaultPrinter: c = "", loaded: t = !1, lastPrinted: v = "" } = {}) {
-  const w = p || c;
-  return w ? t && u.includes(w) ? { name: w, detail: "Terdeteksi oleh QZ Tray. Status fisik online/offline belum diperiksa." } : v === w ? { name: w, detail: "Tujuan cetak TEST terakhir. Pengiriman job bukan konfirmasi hasil cetak fisik." } : { name: w, detail: t ? "Belum terdeteksi dalam daftar QZ Tray. Periksa printer atau muat ulang daftar." : "Nama tersimpan; belum diverifikasi oleh QZ Tray." } : {
+}, mn = /* @__PURE__ */ ce(gt, [["__scopeId", "data-v-dea34345"]]);
+function vt({ selected: p = "", printers: l = [], defaultPrinter: c = "", loaded: t = !1, lastPrinted: v = "" } = {}) {
+  const C = p || c;
+  return C ? t && l.includes(C) ? { name: C, detail: "Terdeteksi oleh QZ Tray. Status fisik online/offline belum diperiksa." } : v === C ? { name: C, detail: "Tujuan cetak TEST terakhir. Pengiriman job bukan konfirmasi hasil cetak fisik." } : { name: C, detail: t ? "Belum terdeteksi dalam daftar QZ Tray. Periksa printer atau muat ulang daftar." : "Nama tersimpan; belum diverifikasi oleh QZ Tray." } : {
     name: "Belum diketahui",
     detail: t ? "Printer default sistem belum tersedia. Pilih printer dari daftar." : "Klik Hubungkan / muat printer untuk melihat nama printer."
   };
 }
-const vt = {
+const yt = {
   class: "panel settings-panel pqr-layout",
   "aria-labelledby": "pqr-layout-title"
-}, yt = { class: "panel-head" }, ht = { class: "p-ico" }, wt = { class: "panel-body" }, Ct = { class: "settings-block" }, St = { class: "settings-control" }, xt = { class: "form-grid cols2" }, At = { class: "field" }, Pt = { value: "" }, _t = ["value"], Lt = { class: "field" }, Tt = { for: "pqr-qzTimeout" }, Et = ["min", "max", "step"], Nt = {
+}, ht = { class: "panel-head" }, wt = { class: "p-ico" }, Ct = { class: "panel-body" }, St = { class: "settings-block" }, xt = { class: "settings-control" }, At = { class: "form-grid cols2" }, Pt = { class: "field" }, _t = { value: "" }, Lt = ["value"], Tt = { class: "field" }, Et = { for: "pqr-qzTimeout" }, Nt = ["min", "max", "step"], Ot = {
   class: "settings-note",
   "data-label-printer-destination": "",
   "aria-live": "polite"
-}, Ot = { class: "pqr-layout-actions" }, Ut = ["disabled"], qt = ["disabled"], Ft = { class: "settings-block" }, It = { class: "settings-control" }, Ht = { class: "form-grid cols2" }, Dt = ["for"], $t = ["id"], zt = ["id", "onUpdate:modelValue", "min", "max", "step"], Mt = { class: "hint" }, Rt = { class: "settings-block" }, Vt = { class: "settings-control" }, jt = { class: "form-grid cols2" }, Qt = ["for"], Gt = ["id", "onUpdate:modelValue", "min", "max", "step"], Wt = { class: "settings-block" }, Jt = { class: "settings-control" }, Bt = { class: "form-grid cols2" }, Zt = ["for"], Kt = ["id", "onUpdate:modelValue", "min", "max", "step"], Xt = { class: "field" }, Yt = { class: "field wide" }, en = {
+}, qt = { class: "pqr-layout-actions" }, Ut = ["disabled"], Ft = ["disabled"], It = { class: "settings-block" }, $t = { class: "settings-control" }, Ht = { class: "form-grid cols2" }, Dt = ["for"], zt = ["id"], Mt = ["id", "onUpdate:modelValue", "min", "max", "step"], Vt = { class: "hint" }, jt = { class: "settings-block" }, Rt = { class: "settings-control" }, Qt = { class: "form-grid cols2" }, Gt = ["for"], Wt = ["id", "onUpdate:modelValue", "min", "max", "step"], Jt = { class: "settings-block" }, Bt = { class: "settings-control" }, Zt = { class: "form-grid cols2" }, Kt = ["for"], Xt = ["id", "onUpdate:modelValue", "min", "max", "step"], Yt = { class: "field" }, en = ["value"], tn = { class: "field" }, nn = ["for"], rn = ["id", "min", "max", "step"], an = { class: "field" }, on = { class: "field wide" }, sn = {
   key: 0,
   class: "settings-alerts"
-}, tn = { class: "panel-foot" }, nn = ["disabled"], rn = ["disabled"], cn = {
+}, ln = { class: "panel-foot" }, un = ["disabled"], cn = ["disabled"], kn = {
   __name: "LabelLayoutSettings",
   setup(p) {
-    const u = A(B() || { ...ne }), c = z(() => J(u.value)), t = A([]), v = A(""), w = A(!1), e = A(""), n = A(!1), r = A(""), a = A(!1), s = z(() => [...new Set([u.value.printer, ...t.value].filter(Boolean))]), f = z(() => kt({
-      selected: u.value.printer,
+    const l = _(B() || { ...ne }), c = M(() => J(l.value)), t = _([]), v = _(""), C = _(!1), e = _(""), n = _(!1), r = _(""), a = _(!1), s = M(() => [...new Set([l.value.printer, ...t.value].filter(Boolean))]), f = M(() => vt({
+      selected: l.value.printer,
       printers: t.value,
       defaultPrinter: v.value,
-      loaded: w.value,
+      loaded: C.value,
       lastPrinted: e.value
-    })), b = W.filter((C) => ["leftX", "leftY", "qrSize"].includes(C.key)), S = W.filter((C) => ["rightX", "rightY", "textWidth", "prefixFontSize", "fontSize", "productFontSize", "lineHeight", "nameLines"].includes(C.key)), x = W.find((C) => C.key === "qzTimeout"), P = W.filter((C) => C !== x && !b.includes(C) && !S.includes(C));
-    async function _(C, d) {
+    })), b = Q.filter((y) => ["leftX", "leftY", "qrSize"].includes(y.key)), x = Q.filter((y) => ["rightX", "rightY", "textWidth", "prefixFontSize", "fontSize", "productFontSize", "lineHeight", "nameLines"].includes(y.key)), A = Q.find((y) => y.key === "qzTimeout"), S = Q.find((y) => y.key === "cornerFontSize"), E = Q.filter((y) => y !== A && y !== S && !b.includes(y) && !x.includes(y));
+    async function L(y, i) {
       if (!n.value) {
         n.value = !0, r.value = "", a.value = !1;
         try {
-          await C(), r.value = d;
-        } catch (i) {
-          a.value = !0, r.value = i.message || "Pengaturan label gagal.";
+          await y(), r.value = i;
+        } catch (d) {
+          a.value = !0, r.value = d.message || "Pengaturan label gagal.";
         } finally {
           n.value = !1;
         }
       }
     }
-    function T() {
-      _(() => {
-        u.value = Se(u.value);
+    function w() {
+      L(() => {
+        l.value = xe(l.value);
       }, "Pengaturan label disimpan di perangkat ini.");
     }
-    function h() {
-      _(() => {
-        xe(), u.value = { ...ne };
+    function T() {
+      L(() => {
+        Ae(), l.value = { ...ne };
       }, "Kembali menggunakan default ZPL asli.");
     }
-    function L() {
-      _(async () => {
+    function $() {
+      L(async () => {
         try {
-          const C = await Ie(c.value);
-          t.value = C.printers, v.value = C.defaultPrinter, w.value = !0;
-        } catch (C) {
-          throw t.value = [], v.value = "", w.value = !1, e.value = "", C;
+          const y = await $e(c.value);
+          t.value = y.printers, v.value = y.defaultPrinter, C.value = !0;
+        } catch (y) {
+          throw t.value = [], v.value = "", C.value = !1, e.value = "", y;
         }
       }, "Daftar printer diperbarui.");
     }
-    function H() {
-      _(async () => {
-        const C = c.value, d = await He(C);
-        e.value = d, C.printer || (v.value = d);
+    function D() {
+      L(async () => {
+        const y = c.value, i = await He(y);
+        e.value = i, y.printer || (v.value = i);
       }, "Label TEST dikirim. Tidak ada serial produksi yang dibuat.");
     }
-    return me(L), (C, d) => (g(), k("section", vt, [
-      o("div", yt, [
-        o("span", ht, [
-          ie(E(ve), {
+    return me($), (y, i) => (m(), k("section", yt, [
+      o("div", ht, [
+        o("span", wt, [
+          ie(P(ve), {
             size: 15,
             "stroke-width": 1.9
           })
         ]),
-        d[5] || (d[5] = o("h2", { id: "pqr-layout-title" }, "Pengaturan layout label", -1)),
-        d[6] || (d[6] = o("span", { class: "lead" }, "Khusus browser dan perangkat ini.", -1))
+        i[7] || (i[7] = o("h2", { id: "pqr-layout-title" }, "Pengaturan layout label", -1)),
+        i[8] || (i[8] = o("span", { class: "lead" }, "Khusus browser dan perangkat ini.", -1))
       ]),
-      o("div", wt, [
-        o("div", Ct, [
-          d[11] || (d[11] = o("div", { class: "settings-block-head" }, [
+      o("div", Ct, [
+        o("div", St, [
+          i[13] || (i[13] = o("div", { class: "settings-block-head" }, [
             o("h3", null, "Printer label"),
             o("p", { class: "hint" }, "Daftar printer dimuat otomatis saat pengaturan dibuka. Gunakan printer ZPL. Cetak TEST hanya untuk memeriksa layout dengan data contoh, tanpa Work Order.")
           ], -1)),
-          o("div", St, [
-            o("div", xt, [
-              o("div", At, [
-                d[7] || (d[7] = o("label", { for: "pqr-printer" }, "Printer label", -1)),
-                q(o("select", {
+          o("div", xt, [
+            o("div", At, [
+              o("div", Pt, [
+                i[9] || (i[9] = o("label", { for: "pqr-printer" }, "Printer label", -1)),
+                N(o("select", {
                   id: "pqr-printer",
-                  "onUpdate:modelValue": d[0] || (d[0] = (i) => u.value.printer = i),
+                  "onUpdate:modelValue": i[0] || (i[0] = (d) => l.value.printer = d),
                   class: "input"
                 }, [
-                  o("option", Pt, y(v.value ? `Default sistem — ${v.value}` : "Printer default sistem (nama belum dimuat)"), 1),
-                  (g(!0), k($, null, R(s.value, (i) => (g(), k("option", {
-                    key: i,
-                    value: i
-                  }, y(i) + y(w.value && !t.value.includes(i) ? " — belum terdeteksi" : ""), 9, _t))), 128))
+                  o("option", _t, h(v.value ? `Default sistem — ${v.value}` : "Printer default sistem (nama belum dimuat)"), 1),
+                  (m(!0), k(H, null, j(s.value, (d) => (m(), k("option", {
+                    key: d,
+                    value: d
+                  }, h(d) + h(C.value && !t.value.includes(d) ? " — belum terdeteksi" : ""), 9, Lt))), 128))
                 ], 512), [
-                  [M, u.value.printer]
+                  [V, l.value.printer]
                 ])
               ]),
-              o("div", Lt, [
-                o("label", Tt, y(E(x).label), 1),
-                q(o("input", {
+              o("div", Tt, [
+                o("label", Et, h(P(A).label), 1),
+                N(o("input", {
                   id: "pqr-qzTimeout",
-                  "onUpdate:modelValue": d[1] || (d[1] = (i) => u.value.qzTimeout = i),
+                  "onUpdate:modelValue": i[1] || (i[1] = (d) => l.value.qzTimeout = d),
                   class: "input",
                   type: "number",
-                  min: E(x).min,
-                  max: E(x).max,
-                  step: E(x).step,
+                  min: P(A).min,
+                  max: P(A).max,
+                  step: P(A).step,
                   "aria-describedby": "pqr-timeout-note"
-                }, null, 8, Et), [
+                }, null, 8, Nt), [
                   [
-                    V,
-                    u.value.qzTimeout,
+                    R,
+                    l.value.qzTimeout,
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ])
             ]),
-            d[10] || (d[10] = o("p", {
+            i[12] || (i[12] = o("p", {
               id: "pqr-timeout-note",
               class: "hint"
             }, "1–60 detik; default 8. Batas menunggu koneksi QZ, bukan durasi cetak fisik. Simpan agar dipakai saat cetak Work Order. Jika koneksi gagal atau timeout, cetak Work Order beralih ke dialog cetak browser.", -1)),
-            o("p", Nt, [
-              d[8] || (d[8] = U("Printer tujuan: ", -1)),
-              o("strong", null, y(f.value.name), 1),
-              d[9] || (d[9] = o("br", null, null, -1)),
-              U(y(f.value.detail), 1)
+            o("p", Ot, [
+              i[10] || (i[10] = q("Printer tujuan: ", -1)),
+              o("strong", null, h(f.value.name), 1),
+              i[11] || (i[11] = o("br", null, null, -1)),
+              q(h(f.value.detail), 1)
             ]),
-            o("div", Ot, [
+            o("div", qt, [
               o("button", {
                 type: "button",
                 class: "btn",
                 disabled: n.value,
-                onClick: L
+                onClick: $
               }, "Muat ulang printer", 8, Ut),
               o("button", {
                 type: "button",
                 class: "btn",
                 disabled: n.value,
-                onClick: H
-              }, "Cetak label TEST", 8, qt)
+                onClick: D
+              }, "Cetak label TEST", 8, Ft)
             ])
           ])
         ]),
-        o("div", Ft, [
-          d[14] || (d[14] = o("div", { class: "settings-block-head" }, [
+        o("div", It, [
+          i[16] || (i[16] = o("div", { class: "settings-block-head" }, [
             o("h3", null, "Ukuran dan media"),
             o("p", { class: "hint" }, "Dasar ZPL asli: 2 kolom, ^PW800, ^LL160, 203 DPI. Pengaturan ini hanya untuk penyesuaian.")
           ], -1)),
-          o("div", It, [
+          o("div", $t, [
             o("div", Ht, [
-              (g(!0), k($, null, R(E(P), (i) => (g(), k("div", {
-                key: i.key,
+              (m(!0), k(H, null, j(P(E), (d) => (m(), k("div", {
+                key: d.key,
                 class: "field"
               }, [
                 o("label", {
-                  for: `pqr-${i.key}`
-                }, y(i.label), 9, Dt),
-                i.key === "dpi" ? q((g(), k("select", {
+                  for: `pqr-${d.key}`
+                }, h(d.label), 9, Dt),
+                d.key === "dpi" ? N((m(), k("select", {
                   key: 0,
-                  id: `pqr-${i.key}`,
-                  "onUpdate:modelValue": d[2] || (d[2] = (N) => u.value.dpi = N),
+                  id: `pqr-${d.key}`,
+                  "onUpdate:modelValue": i[2] || (i[2] = (I) => l.value.dpi = I),
                   class: "input"
-                }, [...d[12] || (d[12] = [
+                }, [...i[14] || (i[14] = [
                   o("option", { value: 203 }, "203", -1),
                   o("option", { value: 300 }, "300", -1),
                   o("option", { value: 600 }, "600", -1)
-                ])], 8, $t)), [
+                ])], 8, zt)), [
                   [
-                    M,
-                    u.value.dpi,
+                    V,
+                    l.value.dpi,
                     void 0,
                     { number: !0 }
                   ]
-                ]) : q((g(), k("input", {
+                ]) : N((m(), k("input", {
                   key: 1,
-                  id: `pqr-${i.key}`,
-                  "onUpdate:modelValue": (N) => u.value[i.key] = N,
+                  id: `pqr-${d.key}`,
+                  "onUpdate:modelValue": (I) => l.value[d.key] = I,
                   class: "input",
                   type: "number",
-                  min: i.min,
-                  max: i.max,
-                  step: i.step
-                }, null, 8, zt)), [
+                  min: d.min,
+                  max: d.max,
+                  step: d.step
+                }, null, 8, Mt)), [
                   [
-                    V,
-                    u.value[i.key],
+                    R,
+                    l.value[d.key],
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ]))), 128))
             ]),
-            o("p", Mt, "Lebar media: " + y(c.value.width * c.value.columns + c.value.gap * (c.value.columns - 1)) + " mm.", 1),
-            d[13] || (d[13] = o("p", { class: "settings-note" }, "Margin tambahan 0 mempertahankan posisi asli. Pengaturan konten kiri/kanan di bawah berlaku di dalam setiap label, bukan untuk membedakan dua kolom cetak. Samakan ukuran media dan sensor gap di printer.", -1))
+            o("p", Vt, "Lebar media: " + h(c.value.width * c.value.columns + c.value.gap * (c.value.columns - 1)) + " mm.", 1),
+            i[15] || (i[15] = o("p", { class: "settings-note" }, "Margin tambahan 0 mempertahankan posisi asli. Pengaturan konten kiri/kanan di bawah berlaku di dalam setiap label, bukan untuk membedakan dua kolom cetak. Samakan ukuran media dan sensor gap di printer.", -1))
           ])
         ]),
-        o("div", Rt, [
-          d[16] || (d[16] = o("div", { class: "settings-block-head" }, [
+        o("div", jt, [
+          i[18] || (i[18] = o("div", { class: "settings-block-head" }, [
             o("h3", null, "Konten kiri — QR"),
             o("p", { class: "hint" }, 'Atur posisi dan ukuran QR tanpa menggeser konten kanan. QR selalu dicetak dengan identitas serial yang sama. Kotak "adonan ke" di kiri atas ikut bergeser bersama QR.')
           ], -1)),
-          o("div", Vt, [
-            o("div", jt, [
-              (g(!0), k($, null, R(E(b), (i) => (g(), k("div", {
-                key: i.key,
+          o("div", Rt, [
+            o("div", Qt, [
+              (m(!0), k(H, null, j(P(b), (d) => (m(), k("div", {
+                key: d.key,
                 class: "field"
               }, [
                 o("label", {
-                  for: `pqr-${i.key}`
-                }, y(i.label), 9, Qt),
-                q(o("input", {
-                  id: `pqr-${i.key}`,
-                  "onUpdate:modelValue": (N) => u.value[i.key] = N,
+                  for: `pqr-${d.key}`
+                }, h(d.label), 9, Gt),
+                N(o("input", {
+                  id: `pqr-${d.key}`,
+                  "onUpdate:modelValue": (I) => l.value[d.key] = I,
                   class: "input",
                   type: "number",
-                  min: i.min,
-                  max: i.max,
-                  step: i.step
-                }, null, 8, Gt), [
+                  min: d.min,
+                  max: d.max,
+                  step: d.step
+                }, null, 8, Wt), [
                   [
-                    V,
-                    u.value[i.key],
+                    R,
+                    l.value[d.key],
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ]))), 128))
             ]),
-            d[15] || (d[15] = o("p", { class: "settings-note" }, "Geser 0 memakai posisi ZPL asli. Nilai negatif menggeser ke kiri/atas, positif ke kanan/bawah; posisi tidak melewati titik nol media. QR acuan 16 memakai magnifikasi 4 pada 203 DPI. Perbesar area label bila konten terpotong.", -1))
+            i[17] || (i[17] = o("p", { class: "settings-note" }, "Geser 0 memakai posisi ZPL asli. Nilai negatif menggeser ke kiri/atas, positif ke kanan/bawah; posisi tidak melewati titik nol media. QR acuan 16 memakai magnifikasi 4 pada 203 DPI. Perbesar area label bila konten terpotong.", -1))
           ])
         ]),
-        o("div", Wt, [
-          d[21] || (d[21] = o("div", { class: "settings-block-head" }, [
+        o("div", Jt, [
+          i[24] || (i[24] = o("div", { class: "settings-block-head" }, [
             o("h3", null, "Konten kanan — Teks"),
             o("p", { class: "hint" }, "Atur blok prefix, nama produk, SKU, MFG, EXP, footer dan nomor urut secara terpisah dari QR. Nama produk tetap dicetak.")
           ], -1)),
-          o("div", Jt, [
-            o("div", Bt, [
-              (g(!0), k($, null, R(E(S), (i) => (g(), k("div", {
-                key: i.key,
+          o("div", Bt, [
+            o("div", Zt, [
+              (m(!0), k(H, null, j(P(x), (d) => (m(), k("div", {
+                key: d.key,
                 class: "field"
               }, [
                 o("label", {
-                  for: `pqr-${i.key}`
-                }, y(i.label), 9, Zt),
-                q(o("input", {
-                  id: `pqr-${i.key}`,
-                  "onUpdate:modelValue": (N) => u.value[i.key] = N,
+                  for: `pqr-${d.key}`
+                }, h(d.label), 9, Kt),
+                N(o("input", {
+                  id: `pqr-${d.key}`,
+                  "onUpdate:modelValue": (I) => l.value[d.key] = I,
                   class: "input",
                   type: "number",
-                  min: i.min,
-                  max: i.max,
-                  step: i.step
-                }, null, 8, Kt), [
+                  min: d.min,
+                  max: d.max,
+                  step: d.step
+                }, null, 8, Xt), [
                   [
-                    V,
-                    u.value[i.key],
+                    R,
+                    l.value[d.key],
                     void 0,
                     { number: !0 }
                   ]
                 ])
               ]))), 128)),
-              o("div", Xt, [
-                d[18] || (d[18] = o("label", { for: "pqr-align" }, "Perataan teks", -1)),
-                q(o("select", {
-                  id: "pqr-align",
-                  "onUpdate:modelValue": d[3] || (d[3] = (i) => u.value.align = i),
+              o("div", Yt, [
+                i[19] || (i[19] = o("label", { for: "pqr-font" }, "Font nomor pojok", -1)),
+                N(o("select", {
+                  id: "pqr-font",
+                  "onUpdate:modelValue": i[3] || (i[3] = (d) => l.value.font = d),
                   class: "input"
-                }, [...d[17] || (d[17] = [
+                }, [
+                  (m(!0), k(H, null, j(P(Se), (d) => (m(), k("option", {
+                    key: d.value,
+                    value: d.value
+                  }, h(d.label), 9, en))), 128))
+                ], 512), [
+                  [V, l.value.font]
+                ])
+              ]),
+              o("div", tn, [
+                o("label", {
+                  for: `pqr-${P(S).key}`
+                }, h(P(S).label), 9, nn),
+                N(o("input", {
+                  id: `pqr-${P(S).key}`,
+                  "onUpdate:modelValue": i[4] || (i[4] = (d) => l.value[P(S).key] = d),
+                  class: "input",
+                  type: "number",
+                  min: P(S).min,
+                  max: P(S).max,
+                  step: P(S).step
+                }, null, 8, rn), [
+                  [
+                    R,
+                    l.value[P(S).key],
+                    void 0,
+                    { number: !0 }
+                  ]
+                ])
+              ]),
+              o("div", an, [
+                i[21] || (i[21] = o("label", { for: "pqr-align" }, "Perataan teks", -1)),
+                N(o("select", {
+                  id: "pqr-align",
+                  "onUpdate:modelValue": i[5] || (i[5] = (d) => l.value.align = d),
+                  class: "input"
+                }, [...i[20] || (i[20] = [
                   o("option", { value: "left" }, "Kiri", -1),
                   o("option", { value: "center" }, "Tengah", -1),
                   o("option", { value: "right" }, "Kanan", -1)
                 ])], 512), [
-                  [M, u.value.align]
+                  [V, l.value.align]
                 ])
               ]),
-              o("div", Yt, [
-                d[19] || (d[19] = o("label", { for: "pqr-footer" }, "Footer", -1)),
-                q(o("input", {
+              o("div", on, [
+                i[22] || (i[22] = o("label", { for: "pqr-footer" }, "Footer", -1)),
+                N(o("input", {
                   id: "pqr-footer",
-                  "onUpdate:modelValue": d[4] || (d[4] = (i) => u.value.footer = i),
+                  "onUpdate:modelValue": i[6] || (i[6] = (d) => l.value.footer = d),
                   maxlength: "100",
                   class: "input"
                 }, null, 512), [
-                  [V, u.value.footer]
+                  [R, l.value.footer]
                 ])
               ])
             ]),
-            d[20] || (d[20] = o("p", { class: "settings-note" }, "Lebar 0 mengikuti sisa area label; ukuran prefix 0 mengikuti font asli. Jumlah baris nama menambah ruang sebelum SKU/MFG/EXP. Geser teks juga memindahkan nomor urut, tanpa menggeser QR. Periksa hasil penyesuaian dengan cetak TEST.", -1))
+            i[23] || (i[23] = o("p", { class: "settings-note" }, "Lebar 0 mengikuti sisa area label; ukuran prefix 0 mengikuti font asli. Jumlah baris nama menambah ruang sebelum SKU/MFG/EXP. Geser teks juga memindahkan nomor urut, tanpa menggeser QR. Periksa hasil penyesuaian dengan cetak TEST.", -1))
           ])
         ])
       ]),
-      r.value ? (g(), k("div", en, [
+      r.value ? (m(), k("div", sn, [
         o("p", {
           role: "status",
-          class: ge(a.value ? "err" : "hint")
-        }, y(r.value), 3)
-      ])) : D("", !0),
-      o("div", tn, [
+          class: ke(a.value ? "err" : "hint")
+        }, h(r.value), 3)
+      ])) : z("", !0),
+      o("div", ln, [
         o("button", {
           type: "button",
           class: "btn btn-primary",
           disabled: n.value,
-          onClick: T
-        }, "Simpan layout label", 8, nn),
+          onClick: w
+        }, "Simpan layout label", 8, un),
         o("button", {
           type: "button",
           class: "btn",
           disabled: n.value,
-          onClick: h
-        }, "Pulihkan default ZPL", 8, rn)
+          onClick: T
+        }, "Pulihkan default ZPL", 8, cn)
       ])
     ]));
   }
 };
-function dn(p, u = 0) {
+function gn(p, l = 0) {
   const c = `/product_qr_work_order_label?name=${encodeURIComponent(p)}`;
-  return u > 0 ? `${c}&extra=${u}` : c;
+  return l > 0 ? `${c}&extra=${l}` : c;
 }
 export {
-  cn as LabelLayoutSettings,
-  ln as WorkOrderLabelButton,
-  un as WorkOrderLabelDialogs,
+  kn as LabelLayoutSettings,
+  bn as WorkOrderLabelButton,
+  mn as WorkOrderLabelDialogs,
   X as connectQz,
-  Pe as labelCountForWorkOrder,
+  _e as labelCountForWorkOrder,
   O as labelPrintPrompt,
   ue as labelSource,
-  _e as offerLabelPrint,
-  ze as printLabels,
-  dn as workOrderLabelUrl
+  Le as offerLabelPrint,
+  Me as printLabels,
+  gn as workOrderLabelUrl
 };
