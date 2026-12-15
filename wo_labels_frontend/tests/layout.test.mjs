@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import qz from 'qz-tray'
-import { LAYOUT_KEY, LAYOUT_DEFAULTS, normalizeLayout, loadLayout, saveLayout, resetLayout, buildLayoutZpl, buildLayoutHTML, SAMPLE_LABEL_DATA } from '../src/label-layout.js'
+import { LAYOUT_KEY, LAYOUT_DEFAULTS, normalizeLayout, loadLayout, saveLayout, resetLayout, buildLayoutZpl, buildLayoutHTML, buildLayoutRawBtCommand, SAMPLE_LABEL_DATA } from '../src/label-layout.js'
 import { findLabelPrinters, inspectLabelPrinters, printTestLabel, printLabels } from '../src/qz-tray.js'
+import { buildRawBtUrl, rawbtLabelPrinter } from '../src/rawbt-print.js'
 import { describeLabelPrinter } from '../src/label-printer-status.js'
 import { originalData, originalZpl, originalDoughZpl } from './fixtures/original-zpl.js'
 
@@ -42,7 +43,7 @@ test('default font renders open-top straight-stem 6 (^GFA) only for corner numbe
   const defaultZpl = buildLayoutZpl(withAdonan, loadLayout(s))[0]
   // Top-right sequence (8) and top-left adonan box (6) use bold geometric ^GFA graphics
   // Row 0 of bold '6' is 0380 (straight diagonal top, empty top-right) vs row 0 of bold '8' 3F80 (closed oval top)
-  assert.match(defaultZpl, /\^FO384,28\^GFA,36,36,2,3F80/)
+  assert.match(defaultZpl, /\^FO374,28\^GFA,36,36,2,3F80/)
   assert.match(defaultZpl, /\^FO13,19\^GB36,36,2\^FS\n\^FO26,28\^GFA,36,36,2,0380/)
   // Everything else (product name, SKU, MFG, EXP) stays identical to classic ^A0N bold
   assert.match(defaultZpl, /\^FO192,32\^A0N,26,26\^FDBread\^FS\n\^FO193,32\^A0N,26,26\^FDBread\^FS/)
@@ -52,13 +53,13 @@ test('default font renders open-top straight-stem 6 (^GFA) only for corner numbe
 
   // Independent cornerFontSize scales both corner numbers while keeping the adonan box at its default 36x36 size
   const biggerCorner = buildLayoutZpl(withAdonan, { cornerFontSize: 10 })[0]
-  assert.match(biggerCorner, /\^FO378,28\^GFA,84,84,3,/)
+  assert.match(biggerCorner, /\^FO368,28\^GFA,84,84,3,/)
   assert.match(biggerCorner, /\^FO13,19\^GB36,36,2\^FS\n\^FO23,23\^GFA,84,84,3,/)
   assert.match(biggerCorner, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
 
   // DSEG14 Classic option renders bold 14-segment ^GFA digits for corner numbers and keeps body text classic
   const dsegZpl = buildLayoutZpl(withAdonan, { font: 'DSEG14' })[0]
-  assert.match(dsegZpl, /\^FO383,28\^GFA,36,36,2,3FC03FC0E070/)
+  assert.match(dsegZpl, /\^FO373,28\^GFA,36,36,2,3FC03FC0E070/)
   assert.match(dsegZpl, /\^FO13,19\^GB36,36,2\^FS\n\^FO25,28\^GFA,36,36,2,3FC03FC0E000/)
   assert.match(dsegZpl, /\^FO192,62\^A0N,21,21\^FDSKU : SKU-A\^FS/)
   const dsegHtml = await buildLayoutHTML(withAdonan, { font: 'DSEG14' })
@@ -182,8 +183,8 @@ test('specific reprints retain their original label ordinal in ZPL and browser o
     ]
   }
   const zpl = buildLayoutZpl(data, { columns: 2 })[0]
-  assert.match(zpl, /\^FO384,28\^GFA,36,36,2,/)
-  assert.match(zpl, /\^FO784,28\^GFA,36,36,2,/)
+  assert.match(zpl, /\^FO374,28\^GFA,36,36,2,/)
+  assert.match(zpl, /\^FO774,28\^GFA,36,36,2,/)
   const zplD = buildLayoutZpl(data, { columns: 2, font: 'D' })[0]
   assert.match(zplD, /\^FO355,28\^ADN,18,10\^FB40,1,0,R\^FD5\^FS/)
   assert.match(zplD, /\^FO755,28\^ADN,18,10\^FB40,1,0,R\^FD2\^FS/)
@@ -400,5 +401,57 @@ test('production print consumes saved layout without changing WO/extra request',
     globalThis.fetch = saved.fetch
     globalThis.localStorage = saved.storage
     globalThis.window = saved.window
+  }
+})
+
+test('RawBT Android method builds ZPL/TSPL/CPCL/EPL2/ESC-POS commands and prints without QZ Tray', async () => {
+  const s = storage()
+  assert.equal(normalizeLayout({ printMethod: 'bad', rawbtLang: 'bad' }).printMethod, 'qz')
+  assert.equal(normalizeLayout({ printMethod: 'bad', rawbtLang: 'bad' }).rawbtLang, 'zpl')
+  const savedCfg = saveLayout({ printMethod: 'rawbt', rawbtLang: 'tspl' }, s)
+  assert.equal(loadLayout(s).printMethod, 'rawbt')
+  assert.equal(loadLayout(s).rawbtLang, 'tspl')
+  assert.deepEqual(savedCfg.printMethod, 'rawbt')
+
+  const data = { ...SAMPLE_LABEL_DATA, adonan_ke: 6, labels: [{ label_number: 8, adonan_ke: 6, qr_value: 'WO-QR-001' }] }
+  const zplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'zpl' })
+  assert.match(zplCmd, /^\^XA\n[\s\S]*WO-QR-001[\s\S]*\^XZ$/)
+  const tsplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'tspl' })
+  assert.match(tsplCmd, /^SIZE 100 mm,20 mm\r\n[\s\S]*QRCODE[\s\S]*WO-QR-001[\s\S]*PRINT 1,1\r\n$/)
+  const cpclCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'cpcl' })
+  assert.match(cpclCmd, /^! 0 200 200 160 1\r\nPW 800\r\n[\s\S]*WO-QR-001[\s\S]*PRINT\r\n$/)
+  const eplCmd = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'epl2' })
+  assert.match(eplCmd, /^\r\nN\r\nq800\r\nQ160,\d+\r\n[\s\S]*WO-QR-001[\s\S]*P1\r\n$/)
+  const escPosBytes = buildLayoutRawBtCommand(data, { printMethod: 'rawbt', rawbtLang: 'escpos' })
+  assert.ok(escPosBytes instanceof Uint8Array && escPosBytes[0] === 0x1b && escPosBytes[1] === 0x40)
+
+  const url = buildRawBtUrl(tsplCmd)
+  assert.match(url, /^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/)
+  const binUrl = buildRawBtUrl(escPosBytes)
+  assert.match(binUrl, /^intent:base64,[A-Za-z0-9+/=]+#Intent;scheme=rawbt;package=ru\.a402d\.rawbtprinter;end;$/)
+
+  const prev = { print: rawbtLabelPrinter.print, storage: globalThis.localStorage, fetch: globalThis.fetch, window: globalThis.window, qzActive: qz.websocket.isActive }
+  const calls = []
+  try {
+    rawbtLabelPrinter.print = async (payload, layout) => { calls.push({ payload, layout }); return { rawbtPrint: true } }
+    qz.websocket.isActive = () => { throw new Error('QZ must not be touched in RawBT mode') }
+    globalThis.localStorage = s
+    globalThis.window = { csrf_token: 'tok' }
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ message: data }) })
+
+    assert.equal(await printTestLabel({ printMethod: 'rawbt', rawbtLang: 'escpos' }), 'RawBT Android')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].layout.rawbtLang, 'escpos')
+
+    const res = await printLabels('WO-RAWBT', 0)
+    assert.deepEqual(res, { rawbtPrint: true })
+    assert.equal(calls.length, 2)
+    assert.equal(calls[1].payload.labels[0].qr_value, 'WO-QR-001')
+  } finally {
+    rawbtLabelPrinter.print = prev.print
+    globalThis.localStorage = prev.storage
+    globalThis.fetch = prev.fetch
+    globalThis.window = prev.window
+    qz.websocket.isActive = prev.qzActive
   }
 })

@@ -1,6 +1,18 @@
 import QRCode from 'qrcode'
 
 export const LAYOUT_KEY = 'product_qr:wo_label_layout:v1'
+export const LAYOUT_PRINT_METHODS = Object.freeze([
+  { value: 'qz', label: 'QZ Tray' },
+  { value: 'rawbt', label: 'RawBT Android' },
+  { value: 'browser', label: 'Browser Print' }
+])
+export const LAYOUT_RAWBT_LANGS = Object.freeze([
+  { value: 'zpl', label: 'ZPL' },
+  { value: 'tspl', label: 'TSPL' },
+  { value: 'cpcl', label: 'CPCL' },
+  { value: 'epl2', label: 'EPL2' },
+  { value: 'escpos', label: 'ESC/POS' }
+])
 export const LAYOUT_FONTS = Object.freeze([
   { value: 'G', label: 'Angka 6 Lurus — Geometris' },
   { value: 'DSEG14', label: 'DSEG14 Classic' },
@@ -11,6 +23,7 @@ export const LAYOUT_DEFAULTS = Object.freeze({
   // Default ZPL: 400 dots/column, 160 dots high at 203 DPI; QR ^BQN,2,4.
   // Only top-left (adonan) and top-right (sequence) numbers use open-top geometric digits (^GFA)
   // with a straight stem on 6 (no downward hook) so 6 and 8 never look alike.
+  printMethod: 'qz', rawbtLang: 'zpl',
   printer: '', width: 50, height: 20, columns: 2, gap: 0, dpi: 203,
   margin: 0, qrSize: 16, fontSize: 7.45, productFontSize: 9.22, lineHeight: 1,
   align: 'left', font: 'G', showSku: true, showMfg: true, showExp: true, showSequence: true, footer: '',
@@ -54,6 +67,8 @@ export function normalizeLayout(raw = {}) {
   c.dpi = [203, 300, 600].includes(Number(raw.dpi)) ? Number(raw.dpi) : 203
   c.align = ['left', 'center', 'right'].includes(raw.align) ? raw.align : 'left'
   c.font = ['G', 'DSEG14', 'D', '0'].includes(raw.font) ? raw.font : LAYOUT_DEFAULTS.font
+  c.printMethod = ['qz', 'rawbt', 'browser'].includes(raw.printMethod) ? raw.printMethod : LAYOUT_DEFAULTS.printMethod
+  c.rawbtLang = ['zpl', 'tspl', 'cpcl', 'epl2', 'escpos'].includes(raw.rawbtLang) ? raw.rawbtLang : LAYOUT_DEFAULTS.rawbtLang
   for (const key of ['showSku', 'showMfg', 'showExp', 'showSequence', 'showPrefix', 'bold']) {
     if (raw[key] != null) c[key] = raw[key] === true || raw[key] === 1
   }
@@ -290,9 +305,11 @@ export function buildLayoutZpl(data, raw) {
     const useBlock = c.textWidth > 0 || part.lines > 1 || c.align !== 'left'
     const fb = part.sequence ? `^FB${maxW},1,0,R` : !useBlock ? '' : `^FB${maxW},${part.lines},0,${{ left: 'L', center: 'C', right: 'R' }[c.align]}`
     if (part.sequence && isGraphicDigitFont) {
-      const graphic = renderBitmapDigitsGfa(part.text, part.size, maxW, c.font, c.bold, g.unit(1))
+      const rightPad = g.unit(10)
+      const graphic = renderBitmapDigitsGfa(part.text, part.size, Math.max(10, maxW - rightPad), c.font, c.bold, g.unit(1))
       if (graphic) {
-        const gx = Math.max(offset, offset + part.x + maxW - graphic.width)
+        // Match ^FB right-side bearing so graphic digits never hug the physical right edge.
+        const gx = Math.max(offset, offset + part.x + maxW - rightPad - graphic.width)
         return `^FO${gx},${part.y}${graphic.gfa}`
       }
     }
@@ -371,4 +388,151 @@ export async function buildLayoutHTML(data, raw) {
     .qr,.label-text,.adonan{position:absolute}.adonan{display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;line-height:1}.qr svg{width:100%;height:100%;display:block}.label-text{font-family:Arial,sans-serif;font-weight:700;line-height:1;white-space:nowrap}${digitCss}
     @media screen{body{background:#eee}section{margin-bottom:4px}}
     </style></head><body>${rows.join('')}</body></html>`
+}
+
+const tsplEsc = value => String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\["]')
+const cpclClean = value => String(value ?? '').replace(/[\r\n]+/g, ' ').trim()
+const eplEsc = value => String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/["\\]/g, ' ')
+
+export function buildLayoutTspl(data, raw) {
+  const c = normalizeLayout(raw)
+  const g = geometry(c)
+  const totalWMm = Number((c.width * c.columns + c.gap * Math.max(0, c.columns - 1)).toFixed(2))
+  const out = []
+  for (let start = 0; start < data.labels.length; start += c.columns) {
+    const lines = [`SIZE ${totalWMm} mm,${c.height} mm`, 'GAP 2 mm,0 mm', 'DIRECTION 1', 'DENSITY 8', 'CLS']
+    for (let col = 0; col < c.columns && start + col < data.labels.length; col++) {
+      const label = data.labels[start + col]
+      const offset = col * (g.column + g.gap)
+      const parts = labelText(data, label.label_number ?? start + col + 1, c, g)
+      const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
+      if (box) {
+        const bx = offset + box.boxX
+        lines.push(`BOX ${bx},${box.y},${bx + box.w},${box.y + box.h},${box.border}`)
+        lines.push(`TEXT ${bx + Math.max(4, Math.round((box.w - String(box.text).length * 12) / 2))},${box.y + Math.max(4, Math.round((box.h - 20) / 2))},"2",0,1,1,"${tsplEsc(box.text)}"`)
+      }
+      lines.push(`QRCODE ${offset + g.qrX},${g.qrY},Q,${Math.max(2, g.qrScale)},A,0,M2,S7,"${tsplEsc(label.qr_value)}"`)
+      for (const part of parts) {
+        const font = part.isProduct ? '3' : part.sequence ? '2' : '2'
+        const px = part.sequence ? Math.max(offset, offset + part.x + (part.width || g.unit(40)) - String(part.text).length * 12) : offset + part.x
+        lines.push(`TEXT ${px},${part.y},"${font}",0,1,1,"${tsplEsc(part.text)}"`)
+      }
+    }
+    lines.push('PRINT 1,1')
+    out.push(lines.join('\r\n') + '\r\n')
+  }
+  return out.join('')
+}
+
+export function buildLayoutCpcl(data, raw) {
+  const c = normalizeLayout(raw)
+  const g = geometry(c)
+  const cpclDpi = c.dpi === 300 ? 300 : 200
+  const totalW = g.column * c.columns + g.gap * Math.max(0, c.columns - 1)
+  const out = []
+  for (let start = 0; start < data.labels.length; start += c.columns) {
+    const lines = [`! 0 ${cpclDpi} ${cpclDpi} ${g.height} 1`, `PW ${totalW}`]
+    for (let col = 0; col < c.columns && start + col < data.labels.length; col++) {
+      const label = data.labels[start + col]
+      const offset = col * (g.column + g.gap)
+      const parts = labelText(data, label.label_number ?? start + col + 1, c, g)
+      const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
+      if (box) {
+        const bx = offset + box.boxX
+        lines.push(`BOX ${bx} ${box.y} ${bx + box.w} ${box.y + box.h} ${box.border}`)
+        lines.push(`T 7 0 ${bx + Math.max(4, Math.round((box.w - String(box.text).length * 12) / 2))} ${box.y + Math.max(4, Math.round((box.h - 20) / 2))} ${cpclClean(box.text)}`)
+      }
+      lines.push(`B QR ${offset + g.qrX} ${g.qrY} M 2 U ${Math.max(2, g.qrScale)}`)
+      lines.push(`QA,${cpclClean(label.qr_value)}`)
+      lines.push('ENDQR')
+      for (const part of parts) {
+        const px = part.sequence ? Math.max(offset, offset + part.x + (part.width || g.unit(40)) - String(part.text).length * 12) : offset + part.x
+        lines.push(`T ${part.isProduct ? '7 0' : '0 2'} ${px} ${part.y} ${cpclClean(part.text)}`)
+      }
+    }
+    lines.push('FORM', 'PRINT')
+    out.push(lines.join('\r\n') + '\r\n')
+  }
+  return out.join('')
+}
+
+export function buildLayoutEpl2(data, raw) {
+  const c = normalizeLayout(raw)
+  const g = geometry(c)
+  const totalW = g.column * c.columns + g.gap * Math.max(0, c.columns - 1)
+  const gapDots = Math.round(2 * c.dpi / 25.4)
+  const out = []
+  for (let start = 0; start < data.labels.length; start += c.columns) {
+    const lines = ['', 'N', `q${totalW}`, `Q${g.height},${gapDots}`, 'D8']
+    for (let col = 0; col < c.columns && start + col < data.labels.length; col++) {
+      const label = data.labels[start + col]
+      const offset = col * (g.column + g.gap)
+      const parts = labelText(data, label.label_number ?? start + col + 1, c, g)
+      const box = adonanBox(label.adonan_ke ?? data.adonan_ke, c, g)
+      if (box) {
+        const bx = offset + box.boxX
+        lines.push(`X${bx},${box.y},${box.border},${bx + box.w},${box.y + box.h}`)
+        lines.push(`A${bx + Math.max(4, Math.round((box.w - String(box.text).length * 10) / 2))},${box.y + Math.max(4, Math.round((box.h - 18) / 2))},0,3,1,1,N,"${eplEsc(box.text)}"`)
+      }
+      lines.push(`b${offset + g.qrX},${g.qrY},Q,m2,s${Math.max(2, g.qrScale)},"${eplEsc(label.qr_value)}"`)
+      for (const part of parts) {
+        const px = part.sequence ? Math.max(offset, offset + part.x + (part.width || g.unit(40)) - String(part.text).length * 10) : offset + part.x
+        lines.push(`A${px},${part.y},0,${part.isProduct ? 3 : 2},1,1,N,"${eplEsc(part.text)}"`)
+      }
+    }
+    lines.push('P1')
+    out.push(lines.join('\r\n') + '\r\n')
+  }
+  return out.join('')
+}
+
+export function buildLayoutEscPos(data, raw) {
+  const c = normalizeLayout(raw)
+  const out = []
+  const pushBytes = (...vals) => vals.forEach(v => out.push(v & 0xff))
+  const pushAscii = str => {
+    const clean = String(str ?? '').replace(/[^\x20-\x7e]/g, ' ')
+    for (let i = 0; i < clean.length; i++) out.push(clean.charCodeAt(i))
+  }
+  pushBytes(0x1b, 0x40) // ESC @ init
+  for (let i = 0; i < data.labels.length; i++) {
+    const label = data.labels[i]
+    const seq = label.label_number ?? i + 1
+    const adonan = label.adonan_ke ?? data.adonan_ke
+    const title = [data.item_name_prefix, data.item_name_main || data.item_name].filter(Boolean).join(' ').slice(0, 32)
+    pushBytes(0x1b, 0x61, 0x01) // Center
+    pushBytes(0x1b, 0x45, 0x01) // Bold on
+    const header = [adonan != null && adonan !== '' ? `[${adonan}]` : '', c.showSequence ? `#${seq}` : ''].filter(Boolean).join('   ')
+    if (header) { pushAscii(header); pushBytes(0x0a) }
+    if (title) { pushAscii(title); pushBytes(0x0a) }
+    pushBytes(0x1b, 0x45, 0x00) // Bold off
+    const qrVal = String(label.qr_value || '').replace(/[^\x20-\x7e]/g, '')
+    if (qrVal) {
+      const qrLen = qrVal.length + 3
+      pushBytes(0x1d, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00) // QR Model 2
+      pushBytes(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x06) // Module size 6
+      pushBytes(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x32) // EC level Q
+      pushBytes(0x1d, 0x28, 0x6b, qrLen & 0xff, (qrLen >> 8) & 0xff, 0x31, 0x50, 0x30)
+      pushAscii(qrVal)
+      pushBytes(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30) // Print QR
+      pushBytes(0x0a)
+    }
+    if (c.showSku && data.sku) { pushAscii(`SKU : ${data.sku}`); pushBytes(0x0a) }
+    if (c.showMfg) { pushAscii(`MFG : ${date(data.manufacturing_date)}`); pushBytes(0x0a) }
+    if (c.showExp) { pushAscii(`EXP : ${date(data.expiry_date)}`); pushBytes(0x0a) }
+    if (c.footer) { pushAscii(c.footer); pushBytes(0x0a) }
+    pushAscii('------------------------'); pushBytes(0x0a)
+  }
+  pushBytes(0x0a, 0x0a, 0x0a)
+  return new Uint8Array(out)
+}
+
+export function buildLayoutRawBtCommand(data, raw) {
+  const c = normalizeLayout(raw)
+  if (c.rawbtLang === 'escpos') return buildLayoutEscPos(data, c)
+  if (c.rawbtLang === 'tspl') return buildLayoutTspl(data, c)
+  if (c.rawbtLang === 'cpcl') return buildLayoutCpcl(data, c)
+  if (c.rawbtLang === 'epl2') return buildLayoutEpl2(data, c)
+  // Trim trailing newline after ^XZ so ZPL label printers via RawBT never interpret it as an extra feed.
+  return buildLayoutZpl(data, c).join('').trim()
 }

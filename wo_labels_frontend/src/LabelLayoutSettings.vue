@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { QrCode } from 'lucide-vue-next'
-import { LAYOUT_DEFAULTS, LAYOUT_FONTS, LAYOUT_NUMBERS, loadLayout, normalizeLayout, saveLayout, resetLayout } from './label-layout.js'
+import { LAYOUT_DEFAULTS, LAYOUT_FONTS, LAYOUT_NUMBERS, LAYOUT_PRINT_METHODS, LAYOUT_RAWBT_LANGS, loadLayout, normalizeLayout, saveLayout, resetLayout } from './label-layout.js'
 import { inspectLabelPrinters, printTestLabel } from './qz-tray.js'
 import { describeLabelPrinter } from './label-printer-status.js'
 
@@ -38,6 +38,7 @@ function reset() {
   run(() => { resetLayout(); draft.value = { ...LAYOUT_DEFAULTS } }, 'Kembali menggunakan default ZPL asli.')
 }
 function refresh() {
+  if (normalized.value.printMethod !== 'qz') return
   run(async () => {
     try {
       const found = await inspectLabelPrinters(normalized.value)
@@ -54,12 +55,18 @@ function refresh() {
   }, 'Daftar printer diperbarui.')
 }
 function testPrint() {
+  const method = normalized.value.printMethod
+  const successMsg = method === 'rawbt'
+    ? 'Pop-up cetak TEST RawBT dibuka. Tidak ada serial produksi yang dibuat.'
+    : method === 'browser'
+      ? 'Dialog cetak TEST browser dibuka. Tidak ada serial produksi yang dibuat.'
+      : 'Label TEST dikirim. Tidak ada serial produksi yang dibuat.'
   run(async () => {
     const layout = normalized.value
     const printer = await printTestLabel(layout)
     lastPrinted.value = printer
-    if (!layout.printer) defaultPrinter.value = printer
-  }, 'Label TEST dikirim. Tidak ada serial produksi yang dibuat.')
+    if (layout.printMethod === 'qz' && !layout.printer) defaultPrinter.value = printer
+  }, successMsg)
 }
 onMounted(refresh)
 </script>
@@ -80,21 +87,37 @@ onMounted(refresh)
         <div class="settings-control">
           <div class="form-grid cols2">
             <div class="field">
+              <label for="pqr-printMethod">Metode cetak</label>
+              <select id="pqr-printMethod" v-model="draft.printMethod" class="input">
+                <option v-for="m in LAYOUT_PRINT_METHODS" :key="m.value" :value="m.value">{{ m.label }}</option>
+              </select>
+            </div>
+            <div v-if="draft.printMethod === 'rawbt'" class="field">
+              <label for="pqr-rawbtLang">Bahasa printer</label>
+              <select id="pqr-rawbtLang" v-model="draft.rawbtLang" class="input">
+                <option v-for="lang in LAYOUT_RAWBT_LANGS" :key="lang.value" :value="lang.value">{{ lang.label }}</option>
+              </select>
+            </div>
+            <div v-if="draft.printMethod === 'qz'" class="field">
               <label for="pqr-printer">Printer label</label>
               <select id="pqr-printer" v-model="draft.printer" class="input">
                 <option value="">{{ defaultPrinter ? `Default sistem — ${defaultPrinter}` : 'Printer default sistem (nama belum dimuat)' }}</option>
                 <option v-for="printer in options" :key="printer" :value="printer">{{ printer }}{{ printersLoaded && !printers.includes(printer) ? ' — belum terdeteksi' : '' }}</option>
               </select>
             </div>
-            <div class="field">
+            <div v-if="draft.printMethod === 'qz'" class="field">
               <label for="pqr-qzTimeout">{{ timeoutField.label }}</label>
               <input id="pqr-qzTimeout" v-model.number="draft.qzTimeout" class="input" type="number" :min="timeoutField.min" :max="timeoutField.max" :step="timeoutField.step" aria-describedby="pqr-timeout-note">
             </div>
           </div>
-          <p id="pqr-timeout-note" class="hint">1–60 detik; default 8. Batas menunggu koneksi QZ, bukan durasi cetak fisik. Simpan agar dipakai saat cetak Work Order. Jika koneksi gagal atau timeout, cetak Work Order beralih ke dialog cetak browser.</p>
-          <p class="settings-note" data-label-printer-destination aria-live="polite">Printer tujuan: <strong>{{ destination.name }}</strong><br>{{ destination.detail }}</p>
+          <template v-if="draft.printMethod === 'qz'">
+            <p id="pqr-timeout-note" class="hint">1–60 detik; default 8. Batas menunggu koneksi QZ, bukan durasi cetak fisik. Simpan agar dipakai saat cetak Work Order. Jika koneksi gagal atau timeout, cetak Work Order beralih ke dialog cetak browser.</p>
+            <p class="settings-note" data-label-printer-destination aria-live="polite">Printer tujuan: <strong>{{ destination.name }}</strong><br>{{ destination.detail }}</p>
+          </template>
+          <p v-else-if="draft.printMethod === 'rawbt'" class="settings-note" aria-live="polite">Cetak langsung dari HP Android ke printer thermal Bluetooth melalui aplikasi RawBT. Simpan pengaturan ini agar tombol cetak Work Order langsung membuka RawBT.</p>
+          <p v-else class="settings-note" aria-live="polite">Membuka dialog cetak browser atau layanan cetak perangkat ini.</p>
           <div class="pqr-layout-actions">
-            <button type="button" class="btn" :disabled="busy" @click="refresh">Muat ulang printer</button>
+            <button v-if="draft.printMethod === 'qz'" type="button" class="btn" :disabled="busy" @click="refresh">Muat ulang printer</button>
             <button type="button" class="btn" :disabled="busy" @click="testPrint">Cetak label TEST</button>
           </div>
         </div>

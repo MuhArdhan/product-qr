@@ -1,6 +1,7 @@
 import qz from 'qz-tray';
 import { loadLayout, normalizeLayout, buildLayoutZpl, SAMPLE_LABEL_DATA } from './label-layout.js';
 import { browserLabelPrinter } from './browser-print.js';
+import { rawbtLabelPrinter } from './rawbt-print.js';
 
 export async function findLabelPrinters() {
   await connectQz(null, { layoutTest: true });
@@ -20,6 +21,14 @@ export async function inspectLabelPrinters(raw) {
 
 export async function printTestLabel(raw) {
   const layout = normalizeLayout(raw);
+  if (layout.printMethod === 'rawbt') {
+    await rawbtLabelPrinter.print(SAMPLE_LABEL_DATA, layout);
+    return 'RawBT Android';
+  }
+  if (layout.printMethod === 'browser') {
+    await browserLabelPrinter.print(SAMPLE_LABEL_DATA, layout);
+    return 'Browser Print';
+  }
   const jobs = buildLayoutZpl(SAMPLE_LABEL_DATA, layout);
   await connectQz(null, { layoutTest: true, timeoutSeconds: layout.qzTimeout });
   const printer = layout.printer || await qz.printers.getDefault();
@@ -136,7 +145,16 @@ export async function printLabels(workOrder, printOptions = 0) {
   const count = labelData.labels?.length || 0;
   if (!count || count !== labelData.label_count) throw new Error('Jumlah label tidak sesuai');
   const layout = loadLayout();
-  if (options.output === 'browser') {
+  const normalizedLayout = normalizeLayout(layout);
+  if (options.output === 'rawbt' || (!options.output && normalizedLayout.printMethod === 'rawbt')) {
+    try {
+      await rawbtLabelPrinter.print(labelData, layout);
+      return { rawbtPrint: true };
+    } catch (err) {
+      throw new Error(`Cetak RawBT gagal: ${err.message || err}. Gunakan cetak ulang nomor label yang sudah terbit; jangan tambah label lagi.`);
+    }
+  }
+  if (options.output === 'browser' || (!options.output && normalizedLayout.printMethod === 'browser')) {
     try {
       await browserLabelPrinter.print(labelData, layout);
       return { browserPrint: true };

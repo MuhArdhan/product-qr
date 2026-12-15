@@ -118,6 +118,7 @@ async function confirmLabelPrint(output = 'printer') {
     if (output === 'browser') options.output = 'browser'
     const result = await printLabels(workOrder, options)
     if (result?.browserFallback) printNotice.value = 'Cetak QZ gagal. Dialog cetak browser dibuka; pilih printer atau Save as PDF. Periksa label yang mungkin sudah tercetak agar tidak rangkap.'
+    else if (result?.rawbtPrint) printNotice.value = 'Pop-up cetak RawBT Android dibuka. Periksa hasil cetak di printer Bluetooth Anda.'
     else if (result?.browserPrint) printNotice.value = 'Dialog cetak browser dibuka. Pilih printer atau Save as PDF; membatalkan dialog tidak menghapus label yang sudah terbit.'
     printing.value = false
     closeLabelPrint()
