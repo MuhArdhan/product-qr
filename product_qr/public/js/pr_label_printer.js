@@ -252,17 +252,13 @@
 	}
 
 	function unitBarcodeMetaLines(label, cfg) {
-		const sku = String(label.sku || label.qr_value || "");
-		const serial =
-			label.serial_no && !label.is_static_barcode && String(label.serial_no) !== sku
-				? String(label.serial_no)
-				: "";
-		const line1 = serial ? `${sku} · ${serial}` : sku;
+		const sku = String(label.sku || label.item_code || label.qr_value || "");
+		const line1 = sku;
 		const dateParts = [];
-		if (!label.is_static_barcode || label.receipt_date) {
+		if (label.receipt_date) {
 			dateParts.push(`RCP : ${formatShortDate(label.receipt_date)}`);
 		}
-		if (!label.is_static_barcode || label.expiry_date) {
+		if (label.expiry_date) {
 			dateParts.push(`EXP : ${formatShortDate(label.expiry_date)}`);
 		}
 		const line2 = dateParts.join("   ") || (cfg.footer || "");
@@ -277,25 +273,46 @@
 		const colH = mmToDots(cfg.height_mm, dpi);
 		const margin = Math.max(u(10), mmToDots(cfg.margin_mm, dpi));
 		const innerW = Math.max(80, colW - margin * 2);
-		const prodDots = Math.min(u(26), ptToDots(cfg.product_font_pt, dpi));
-		const detailDots = Math.min(u(18), Math.max(u(13), Math.round(ptToDots(cfg.detail_font_pt, dpi) * 0.82)));
+		const hRatio = Math.max(1, colH / u(160));
+		const fontBoost = Math.min(1.25, 1 + (hRatio - 1) * 0.25);
+		const prodDots = Math.min(u(34), Math.round(ptToDots(cfg.product_font_pt, dpi) * fontBoost));
+		const detailDots = Math.min(
+			u(24),
+			Math.max(u(13), Math.round(ptToDots(cfg.detail_font_pt, dpi) * (hRatio > 1.3 ? 1.1 : 0.82)))
+		);
 		const codeVal = String(label.qr_value || label.sku || "0");
 		const { line1, line2 } = unitBarcodeMetaLines(label, cfg);
 		const hasLine2 = Boolean(line2);
+		const nameStr = String(label.item_name || label.item_name_main || "");
+		const nameLineSpacing = u(3);
+		const nameLines = hRatio >= 1.4 && nameStr.length * prodDots * 0.48 > innerW ? 2 : 1;
+		const nameH = nameLines * prodDots + (nameLines - 1) * nameLineSpacing;
 
 		const textShiftX = mmToDots(cfg.text_x_mm, dpi);
 		const textShiftY = mmToDots(cfg.text_y_mm, dpi);
 		const bcShiftX = mmToDots(cfg.qr_x_mm, dpi);
 		const bcShiftY = mmToDots(cfg.qr_y_mm, dpi);
 
-		const bold = (px, py, size, text) =>
-			`^FO${px},${py}^A0N,${size},${size}^FB${innerW},1,0,C${zplField(text)}` +
-			`^FO${px + u(1)},${py}^A0N,${size},${size}^FB${innerW},1,0,C${zplField(text)}`;
+		const bold = (px, py, size, text, lines = 1, spacing = 0) =>
+			`^FO${px},${py}^A0N,${size},${size}^FB${innerW},${lines},${spacing},C${zplField(text)}` +
+			`^FO${px + u(1)},${py}^A0N,${size},${size}^FB${innerW},${lines},${spacing},C${zplField(text)}`;
+
+		const gapTop = Math.round(u(6) * Math.min(2.2, hRatio));
+		const gapMid = Math.round(u(5) * Math.min(2.2, hRatio));
+		const gapBot = Math.round(u(3) * Math.min(2.2, hRatio));
+		const metaH = hasLine2 ? detailDots * 2 + gapBot : detailDots;
+		const maxBarH = Math.round(colH * (hRatio > 1.3 ? 0.36 : 0.38));
+		const minSidePad = Math.max(u(10), Math.round(margin * 0.8));
+		const availBarH = colH - minSidePad * 2 - nameH - gapTop - gapMid - metaH;
+		const barH = Math.max(u(32), Math.min(maxBarH, availBarH));
+
+		const totalH = nameH + gapTop + barH + gapMid + metaH;
+		const startY = Math.max(u(8), Math.round((colH - totalH) / 2));
 
 		let zpl = "";
-		// Top: full-width item name (shifted down cleanly from top edge)
-		const nameY = Math.max(0, u(22) + textShiftY);
-		zpl += bold(offsetX + margin + textShiftX, nameY, prodDots, label.item_name || label.item_name_main || "");
+		// Top: centered full-width item name
+		const nameY = Math.max(0, startY + textShiftY);
+		zpl += bold(offsetX + margin + textShiftX, nameY, prodDots, nameStr, nameLines, nameLineSpacing);
 
 		// Middle: centered Code 128 barcode with exact subset match (mode N) & ISO quiet zones
 		const { totalModules, useC, raw: bcRaw } = encodeCode128(codeVal);
@@ -304,17 +321,15 @@
 		const modW = candidates.find((w) => (totalModules + 20) * w <= widthBudget) || Math.max(1, u(1));
 		const bcW = totalModules * modW;
 		const bcX = Math.max(offsetX + u(4), offsetX + Math.round((colW - bcW) / 2) + bcShiftX);
-		const bcY = Math.max(0, nameY + prodDots + u(6) + bcShiftY);
-		const bottomReserved = hasLine2 ? detailDots * 2 + u(12) : detailDots + u(10);
-		const barH = Math.max(u(32), colH - bcY - bottomReserved);
+		const bcY = Math.max(0, startY + nameH + gapTop + bcShiftY);
 		const zplBarcodeData = useC ? `>;${bcRaw}` : `>:${bcRaw.replace(/>/g, ">0")}`;
 		zpl += `^BY${modW},2,${barH}\n^FO${bcX},${bcY}^BCN,${barH},N,N,N,N${zplField(zplBarcodeData)}`;
 
-		// Bottom: SKU + optional RCP / EXP
-		const line1Y = Math.max(0, bcY + barH + u(5));
+		// Bottom: SKU - Serial + optional RCP / EXP
+		const line1Y = Math.max(0, bcY + barH + gapMid);
 		zpl += bold(offsetX + margin + textShiftX, line1Y, detailDots, line1);
 		if (hasLine2) {
-			const line2Y = Math.max(0, line1Y + detailDots + u(3));
+			const line2Y = Math.max(0, line1Y + detailDots + gapBot);
 			zpl += bold(offsetX + margin + textShiftX, line2Y, detailDots, line2);
 		}
 		return zpl;
@@ -355,11 +370,11 @@
 		const rowStep = Math.round(24 * fontRatio);
 		add(`SKU : ${label.sku || ""}`, size);
 		y += rowStep;
-		if (!label.is_static_barcode || label.receipt_date) {
+		if (label.receipt_date) {
 			add(`RCP : ${formatShortDate(label.receipt_date)}`, size);
 			y += rowStep;
 		}
-		if (!label.is_static_barcode || label.expiry_date) {
+		if (label.expiry_date) {
 			add(`EXP : ${formatShortDate(label.expiry_date)}`, size);
 			y += rowStep;
 		}
@@ -392,59 +407,87 @@
 		const u = (n) => Math.round(n * scale);
 		const colW = mmToDots(cfg.width_mm, dpi);
 		const colH = mmToDots(cfg.height_mm, dpi);
-		const margin = Math.max(u(10), mmToDots(cfg.margin_mm, dpi));
+		const margin = Math.max(u(12), mmToDots(cfg.margin_mm, dpi));
 		const prodDots = ptToDots(cfg.product_font_pt, dpi);
 		const detailDots = ptToDots(cfg.detail_font_pt, dpi);
-		const smallDots = Math.max(u(14), Math.round(detailDots * 0.85));
+		const smallDots = Math.max(u(16), Math.round(detailDots * 0.95));
 
 		const bold = (px, py, size, text, fb = "") =>
 			`^FO${px},${py}^A0N,${size},${size}${fb}${zplField(text)}` +
 			`^FO${px + u(1)},${py}^A0N,${size},${size}${fb}${zplField(text)}`;
 
-		// Left block: large QR (horizontally like production label, scaled up)
-		const maxQrDots = Math.min(Math.round(colW * 0.42), Math.max(u(80), colH - margin * 2 - smallDots - u(8)));
-		const targetQrDots = Math.min(maxQrDots, mmToDots(cfg.qr_size_mm, dpi));
-		const qrMag = Math.min(10, Math.max(3, Math.round((5 * targetQrDots) / u(165))));
-		const qrX = Math.max(0, offsetX + margin + mmToDots(cfg.qr_x_mm, dpi));
-		const qrY = Math.max(0, Math.round((colH - targetQrDots - smallDots - u(4)) / 2) + mmToDots(cfg.qr_y_mm, dpi));
+		// Estimate QR module grid (Model 2, Q-level) so size, centering, and text gutter stay exact.
+		const qrVal = String(label.qr_value || "");
+		const qrModules = qrVal.length <= 29 ? 25 : qrVal.length <= 47 ? 29 : 33;
+		const underQrText = String(label.sku || label.item_code || "");
+		const skuGap = underQrText ? u(10) : 0;
+		const skuH = underQrText ? smallDots : 0;
 
-		let zpl = `^FO${qrX},${qrY}^BQN,2,${qrMag}${zplField(`QA,${label.qr_value}`)}`;
-		const idText = String(label.name || label.serial_no || "");
-		if (idText) {
-			const idY = Math.min(colH - smallDots - u(4), qrY + targetQrDots + u(4));
-			zpl += bold(qrX, idY, smallDots, idText, `^FB${targetQrDots},1,0,C`);
+		const maxQrDots = Math.min(Math.round(colW * 0.40), Math.max(u(80), colH - margin * 2 - skuGap - skuH));
+		const targetQrDots = Math.min(maxQrDots, mmToDots(cfg.qr_size_mm, dpi));
+		const qrMag = Math.min(10, Math.max(3, Math.floor((targetQrDots - u(12)) / qrModules)));
+		const qrBodyDots = qrModules * qrMag;
+		// ZPL ^BQ adds ~10 dots of top quiet zone inside ^FO, while left starts flush at ^FO x.
+		const qrTopQuiet = Math.round(qrMag * 1.6);
+
+		const step = Math.round(detailDots * 1.4);
+		const lineSpacing = u(4);
+		const metaLines = [];
+		const pack = packagingLine(label);
+		if (pack) metaLines.push(pack);
+		if (!underQrText && label.sku) metaLines.push(`SKU : ${label.sku}`);
+		if (label.batch_no) metaLines.push(`BATCH : ${label.batch_no}`);
+		if (label.receipt_date) metaLines.push(`RCP : ${formatShortDate(label.receipt_date)}`);
+		if (label.expiry_date) metaLines.push(`EXP : ${formatShortDate(label.expiry_date)}`);
+
+		const titleText = label.item_name_prefix
+			? String(label.item_name_main || label.item_name || "")
+			: String(label.item_name || label.item_name_main || "");
+
+		// Center the combined 2-column content block horizontally inside the sticker.
+		const gutter = u(24);
+		const maxRightW = Math.max(80, colW - margin * 2 - qrBodyDots - gutter);
+		const longestMetaW = metaLines.reduce((m, s) => Math.max(m, Math.ceil(s.length * detailDots * 0.52)), 0);
+		const estTitleW = Math.ceil(Math.min(titleText.length, Math.ceil(titleText.length / 2) + 2) * prodDots * 0.52);
+		const textW = Math.min(maxRightW, Math.max(u(190), longestMetaW + u(10), estTitleW + u(8)));
+		const contentW = qrBodyDots + gutter + textW;
+		const sideMargin = Math.max(margin, Math.round((colW - contentW) / 2));
+
+		const leftVisualH = qrBodyDots + skuGap + skuH;
+		const leftTop = Math.max(margin, Math.round((colH - leftVisualH) / 2)) + mmToDots(cfg.qr_y_mm, dpi);
+		const qrX = Math.max(0, offsetX + sideMargin + mmToDots(cfg.qr_x_mm, dpi));
+		const qrY = Math.max(0, leftTop - qrTopQuiet);
+
+		let zpl = `^FO${qrX},${qrY}^BQN,2,${qrMag}${zplField(`QA,${qrVal}`)}`;
+		if (underQrText) {
+			const idY = Math.min(colH - smallDots - u(6), leftTop + qrBodyDots + skuGap);
+			zpl += bold(qrX, idY, smallDots, underQrText, `^FB${qrBodyDots},1,0,C`);
 		}
 
-		// Right block: stacked text matching production layout
-		const textX = Math.max(0, offsetX + margin + targetQrDots + u(14) + mmToDots(cfg.text_x_mm, dpi));
-		const textW = Math.max(80, offsetX + colW - textX - margin);
-		let y = Math.max(0, margin + u(10) + mmToDots(cfg.text_y_mm, dpi));
+		// Right block: header + divider + metadata, vertically centered with zero line collisions.
+		const textX = Math.max(0, qrX + qrBodyDots + gutter + mmToDots(cfg.text_x_mm, dpi));
+		const titleLines = titleText.length * prodDots * 0.48 > textW ? 2 : 1;
+		const prefixH = label.item_name_prefix ? Math.round(smallDots * 1.2) : 0;
+		const titleH = titleLines * prodDots + (titleLines - 1) * lineSpacing + u(10);
+		const dividerH = u(12);
+		const metaH = metaLines.length ? (metaLines.length - 1) * step + detailDots : 0;
+		const footerH = cfg.footer ? step : 0;
+		const totalRightH = prefixH + titleH + dividerH + metaH + footerH;
 
+		let y = Math.max(margin, Math.round((colH - totalRightH) / 2)) + mmToDots(cfg.text_y_mm, dpi);
 		if (label.item_name_prefix) {
 			zpl += bold(textX, y, smallDots, label.item_name_prefix, `^FB${textW},1,0,L`);
-			y += Math.round(smallDots * 1.15);
-			zpl += bold(textX, y, prodDots, label.item_name_main || label.item_name || "", `^FB${textW},2,1,L`);
-			y += Math.round(prodDots * 1.25);
-		} else {
-			zpl += bold(textX, y, prodDots, label.item_name || label.item_name_main || "", `^FB${textW},2,1,L`);
-			y += Math.round(prodDots * 1.9);
+			y += prefixH;
 		}
+		zpl += bold(textX, y, prodDots, titleText, `^FB${textW},2,${lineSpacing},L`);
+		y += titleH;
+		zpl += `^FO${textX},${y}^GB${textW},${u(2)},${u(2)}^FS\n`;
+		y += dividerH;
 
-		const step = Math.round(detailDots * 1.28);
-		const pack = packagingLine(label);
-		if (pack) {
-			zpl += bold(textX, y, detailDots, pack, `^FB${textW},1,0,L`);
-			y += step;
+		for (let i = 0; i < metaLines.length; i++) {
+			zpl += bold(textX, y, detailDots, metaLines[i], `^FB${textW},1,0,L`);
+			if (i < metaLines.length - 1) y += step;
 		}
-		zpl += bold(textX, y, detailDots, `SKU : ${label.sku || ""}`, `^FB${textW},1,0,L`);
-		y += step;
-		if (label.batch_no) {
-			zpl += bold(textX, y, detailDots, `BATCH : ${label.batch_no}`, `^FB${textW},1,0,L`);
-			y += step;
-		}
-		zpl += bold(textX, y, detailDots, `RCP : ${formatShortDate(label.receipt_date)}`, `^FB${textW},1,0,L`);
-		y += step;
-		zpl += bold(textX, y, detailDots, `EXP : ${formatShortDate(label.expiry_date)}`, `^FB${textW},1,0,L`);
 		if (cfg.footer) {
 			y += step;
 			zpl += bold(textX, y, smallDots, cfg.footer, `^FB${textW},1,0,L`);
@@ -490,22 +533,23 @@
 				const qrImg = label.qr_svg_base64
 					? `<img src="data:image/svg+xml;base64,${label.qr_svg_base64}" alt="QR ${escapeHtml(label.qr_value)}">`
 					: "";
-				const idText = label.name || label.serial_no || "";
+				const underQrText = label.sku || label.item_code || "";
 				const nameHtml = label.item_name_prefix
 					? `<div class="m-prefix" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">${escapeHtml(label.item_name_prefix)}</div><div class="m-name" style="font-size:${mCfg.product_font_pt}pt;">${escapeHtml(label.item_name_main || "")}</div>`
 					: `<div class="m-name" style="font-size:${mCfg.product_font_pt}pt;">${escapeHtml(label.item_name || label.item_name_main || "")}</div>`;
 				return `<article class="lbl-m">
 					<div class="m-left" style="transform:translate(${mCfg.qr_x_mm}mm,${mCfg.qr_y_mm}mm);">
 						<div class="m-qr" style="width:${mQrMm}mm;height:${mQrMm}mm;">${qrImg}</div>
-						${idText ? `<div class="m-id" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1.5)}pt;">${escapeHtml(idText)}</div>` : ""}
+						${underQrText ? `<div class="m-id" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1.5)}pt;">${escapeHtml(underQrText)}</div>` : ""}
 					</div>
 					<div class="m-right" style="transform:translate(${mCfg.text_x_mm}mm,${mCfg.text_y_mm}mm);">
 						${nameHtml}
+						<div class="m-divider"></div>
 						${pack ? `<div class="m-pack" style="font-size:${mCfg.detail_font_pt}pt;">${escapeHtml(pack)}</div>` : ""}
-						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">SKU : ${escapeHtml(label.sku || "")}</div>
+						${!underQrText && label.sku ? `<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">SKU : ${escapeHtml(label.sku)}</div>` : ""}
 						${label.batch_no ? `<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">BATCH : ${escapeHtml(label.batch_no)}</div>` : ""}
-						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">RCP : ${escapeHtml(formatShortDate(label.receipt_date))}</div>
-						<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">EXP : ${escapeHtml(formatShortDate(label.expiry_date))}</div>
+						${label.receipt_date ? `<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">RCP : ${escapeHtml(formatShortDate(label.receipt_date))}</div>` : ""}
+						${label.expiry_date ? `<div class="m-meta" style="font-size:${mCfg.detail_font_pt}pt;">EXP : ${escapeHtml(formatShortDate(label.expiry_date))}</div>` : ""}
 						${mCfg.footer ? `<div class="m-footer" style="font-size:${Math.max(5.5, mCfg.detail_font_pt - 1)}pt;">${escapeHtml(mCfg.footer)}</div>` : ""}
 					</div>
 				</article>`;
@@ -562,17 +606,18 @@
 			.row-m { page: mother_page; width: ${mPaperW}mm; height: ${mCfg.height_mm}mm; display: flex; gap: ${mCfg.gap_mm}mm; break-after: page; page-break-after: always; }
 			.row-u { page: unit_page; width: ${uPaperW}mm; height: ${uCfg.height_mm}mm; display: flex; gap: ${uCfg.gap_mm}mm; break-after: page; page-break-after: always; }
 			section:last-child { break-after: auto; page-break-after: auto; }
-			.lbl-m { width: ${mCfg.width_mm}mm; height: ${mCfg.height_mm}mm; padding: ${mCfg.margin_mm}mm; display: flex; flex-direction: row; align-items: center; gap: 2.5mm; overflow: hidden; flex-shrink: 0; background: #fff; }
+			.lbl-m { width: ${mCfg.width_mm}mm; height: ${mCfg.height_mm}mm; padding: ${mCfg.margin_mm}mm; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 3mm; overflow: hidden; flex-shrink: 0; background: #fff; }
 			.m-left { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 			.m-qr { flex-shrink: 0; }
 			.m-qr img { width: 100%; height: 100%; display: block; }
 			.m-id { font-weight: 700; color: #111; margin-top: 0.8mm; line-height: 1.05; text-align: center; white-space: nowrap; }
-			.m-right { flex: 1; min-width: 0; text-align: left; }
+			.m-right { flex: 0 1 auto; min-width: 0; max-width: calc(100% - ${mQrMm}mm - 3mm); text-align: left; }
 			.m-tag { font-weight: 900; line-height: 1.1; letter-spacing: 0.03em; margin-bottom: 0.6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			.m-prefix { font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.m-name { font-weight: 900; line-height: 1.08; max-height: 2.25em; overflow: hidden; margin-bottom: 0.8mm; }
-			.m-pack { font-weight: 800; line-height: 1.15; margin-bottom: 0.5mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-			.m-meta { font-weight: 700; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-name { font-weight: 900; line-height: 1.12; max-height: 2.3em; overflow: hidden; margin-bottom: 1mm; }
+			.m-divider { height: 0.3mm; background: #000; margin: 0 0 1.2mm 0; }
+			.m-pack { font-weight: 800; line-height: 1.25; margin-bottom: 0.4mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.m-meta { font-weight: 700; line-height: 1.28; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			.m-footer { font-weight: 700; margin-top: 0.5mm; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			.lbl-u { width: ${uCfg.width_mm}mm; height: ${uCfg.height_mm}mm; position: relative; overflow: hidden; flex-shrink: 0; background: #fff; }
 			.lbl-u-1d { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; padding: ${Math.max(2.6, uCfg.margin_mm + 2.6)}mm ${Math.max(1.5, uCfg.margin_mm)}mm ${Math.max(1.2, uCfg.margin_mm)}mm; }
@@ -1161,7 +1206,7 @@
 	}
 
 	window.product_qr_printer = {
-		version: "20261215-1",
+		version: "20261215-3",
 		ensureStyles,
 		printLabels,
 		openMotherUnpackDialog,

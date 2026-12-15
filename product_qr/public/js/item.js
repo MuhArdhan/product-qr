@@ -1,5 +1,5 @@
 /* Print serialized Barcode Item (Unit) or Barcode Parent (Mother) labels from native Item form */
-const PQR_ITEM_PRINTER_VERSION = "20261215-1";
+const PQR_ITEM_PRINTER_VERSION = "20261215-3";
 
 function with_item_label_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_ITEM_PRINTER_VERSION) {
@@ -59,9 +59,6 @@ function default_mother_uoms(frm, uomMap) {
 function open_item_label_print_dialog(frm) {
 	const uomMap = build_item_uom_factor_map(frm);
 	const defaults = default_mother_uoms(frm, uomMap);
-	const today = frappe.datetime.get_today();
-	const shelfLife = Number(frm.doc.shelf_life_in_days) || 0;
-	const defaultExp = shelfLife > 0 ? frappe.datetime.add_days(today, shelfLife) : "";
 
 	const fields = [
 		{
@@ -157,8 +154,8 @@ function open_item_label_print_dialog(frm) {
 		{
 			fieldname: "receipt_date",
 			fieldtype: "Date",
-			label: __("Tanggal Terima (RCP)"),
-			default: today,
+			label: __("Tanggal Terima / RCP (Opsional)"),
+			default: "",
 		},
 		{
 			fieldname: "dates_col",
@@ -168,7 +165,7 @@ function open_item_label_print_dialog(frm) {
 			fieldname: "expiry_date",
 			fieldtype: "Date",
 			label: __("Tanggal EXP (Opsional)"),
-			default: defaultExp,
+			default: "",
 		},
 	];
 

@@ -1,7 +1,7 @@
 /* Native ERPNext Purchase Receipt label printing dialog supporting serialized Barcode Item (Unit) and Barcode Parent (Mother) */
 window.__product_qr_handles_pr_labels = true;
 
-const PQR_PRINTER_VERSION = "20261215-1";
+const PQR_PRINTER_VERSION = "20261215-3";
 
 function with_product_qr_printer(callback) {
 	if (window.product_qr_printer && window.product_qr_printer.version === PQR_PRINTER_VERSION) {
