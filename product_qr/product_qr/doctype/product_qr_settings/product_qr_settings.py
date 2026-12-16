@@ -88,7 +88,7 @@ class ProductQRSettings(Document):
 	def validate(self):
 		for prefix, label, defaults in (
 			("unit", _("Barcode Item"), UNIT_DEFAULTS),
-			("mother", _("Label Mother"), MOTHER_DEFAULTS),
+			("mother", _("Barcode Parent"), MOTHER_DEFAULTS),
 		):
 			for key, (lo, hi) in BOUNDS.items():
 				field = f"{prefix}_{key}"

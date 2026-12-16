@@ -1098,7 +1098,7 @@
 					<div>
 						<div><strong>${escapeHtml(m.item_name)}</strong> <span class="text-muted">(${escapeHtml(m.item_code)})</span></div>
 						<div class="text-muted small">
-							${escapeHtml(m.name)} · ${escapeHtml(m.uom || "Mother")}
+							${escapeHtml(m.name)} · ${escapeHtml(m.uom || "Parent")}
 							${m.batch_no ? ` · Batch ${escapeHtml(m.batch_no)}` : ""}
 							${m.expiry_date ? ` · EXP ${escapeHtml(formatShortDate(m.expiry_date))}` : ""}
 						</div>

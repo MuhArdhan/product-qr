@@ -399,7 +399,7 @@ def issue_purchase_receipt_labels(purchase_receipt_name, plans):
 
 		label_type = str(plan.get("label_type") or "Unit").strip()
 		if label_type not in ("Unit", "Mother", "Item Barcode"):
-			frappe.throw(_("Jenis label baris #{0} harus Barcode Item, Unit, atau Mother.").format(index))
+			frappe.throw(_("Jenis label baris #{0} harus Barcode Item, Unit, atau Parent.").format(index))
 
 		if label_type == "Item Barcode":
 			label_count = _parse_positive_int(plan.get("label_count"), _("Jumlah label baris #{0}").format(index), maximum=500)
@@ -947,7 +947,7 @@ def get_test_label_payload(kind="Unit"):
 		frappe.throw(_("Tidak ada izin menguji cetak label Product QR."), frappe.PermissionError)
 	kind = str(kind or "Unit").strip()
 	if kind not in ("Unit", "Mother"):
-		frappe.throw(_("Jenis TEST label harus Unit atau Mother."))
+		frappe.throw(_("Jenis TEST label harus Unit atau Parent."))
 	today_iso = str(getdate())
 	exp_iso = str(add_days(getdate(), 30))
 	if kind == "Mother":

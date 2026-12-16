@@ -123,7 +123,7 @@ class ProductQRSerial(Document):
 			frappe.throw(_("QR Value does not match Item, Batch, and Product Serial"))
 
 		if self.label_type not in ("Unit", "Mother"):
-			frappe.throw(_("Label Type must be Unit or Mother"))
+			frappe.throw(_("Label Type must be Unit or Parent"))
 
 		if self.uom:
 			if not frappe.db.exists("UOM", self.uom):
@@ -134,26 +134,26 @@ class ProductQRSerial(Document):
 
 		if self.label_type == "Mother":
 			if self.parent_serial:
-				frappe.throw(_("Mother label cannot have a parent Mother label"))
+				frappe.throw(_("Parent label cannot have a parent label"))
 			if not self.uom or not self.child_uom:
-				frappe.throw(_("Mother label requires both Label UOM and Child UOM"))
+				frappe.throw(_("Parent label requires both Label UOM and Child UOM"))
 			if not frappe.db.exists("UOM", self.child_uom):
 				frappe.throw(_("Child UOM {0} does not exist").format(self.child_uom))
 			if cint(self.child_qty) < 1:
-				frappe.throw(_("Mother label Child Capacity must be at least 1"))
+				frappe.throw(_("Parent label Child Capacity must be at least 1"))
 			child_cf = flt(self.child_conversion_factor)
 			if not math.isfinite(child_cf) or child_cf <= 0:
 				frappe.throw(_("Stock Qty per Child must be greater than zero"))
 			expected_cf = flt(cint(self.child_qty) * child_cf, 6)
 			if abs(flt(self.conversion_factor) - expected_cf) > 1e-4:
-				frappe.throw(_("Mother Stock Qty per Label must equal Child Capacity x Stock Qty per Child"))
+				frappe.throw(_("Parent Stock Qty per Label must equal Child Capacity x Stock Qty per Child"))
 			issued = cint(self.issued_child_qty)
 			remaining = cint(self.remaining_child_qty)
 			if issued < 0 or remaining < 0 or issued + remaining != cint(self.child_qty):
-				frappe.throw(_("Mother issued and remaining child quantities do not match capacity"))
+				frappe.throw(_("Parent issued and remaining child quantities do not match capacity"))
 			expected_status = "Sealed" if issued == 0 else ("Empty" if remaining == 0 else "Partial")
 			if self.status != expected_status:
-				frappe.throw(_("Mother status does not match remaining child quantity"))
+				frappe.throw(_("Parent status does not match remaining child quantity"))
 		else:
 			if self.status != "Active":
 				frappe.throw(_("Unit label status must be Active"))
@@ -165,9 +165,9 @@ class ProductQRSerial(Document):
 					as_dict=True,
 				)
 				if not parent or parent.label_type != "Mother":
-					frappe.throw(_("Parent label must be an existing Mother label"))
+					frappe.throw(_("Parent label must be an existing Parent label"))
 				if parent.item_code != self.item_code or (parent.batch_no or None) != (self.batch_no or None):
-					frappe.throw(_("Child label Item and Batch must match its Mother label"))
+					frappe.throw(_("Child label Item and Batch must match its Parent label"))
 				child_no = cint(self.child_number)
 				if child_no < 1 or child_no > cint(parent.child_qty):
 					frappe.throw(_("Child Number must be between 1 and {0}").format(cint(parent.child_qty)))
@@ -186,4 +186,4 @@ class ProductQRSerial(Document):
 					not _same_value(field, self.get(field), original[field]) for field in MOTHER_STATE_FIELDS
 				)
 				if state_changed and not _mother_state_mutation.get():
-					frappe.throw(_("Mother label status can only be updated through unpack actions"))
+					frappe.throw(_("Parent label status can only be updated through unpack actions"))
