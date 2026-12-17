@@ -47,7 +47,14 @@
 	}
 
 	function escapeHtml(value) {
-		return frappe.utils.escape_html(String(value ?? ""));
+		const raw = String(value ?? "");
+		if (window.frappe?.utils?.escape_html) return window.frappe.utils.escape_html(raw);
+		return raw
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;")
+			.replace(/'/g, "&#39;");
 	}
 
 	function formatShortDate(value) {
@@ -701,7 +708,7 @@
 				cache: "no-store",
 				headers: {
 					"Content-Type": "application/json",
-					"X-Frappe-CSRF-Token": frappe.csrf_token || window.csrf_token || "",
+					"X-Frappe-CSRF-Token": window.frappe?.csrf_token || window.csrf_token || "",
 				},
 				body: JSON.stringify({ request }),
 			});
@@ -752,11 +759,22 @@
 		const unitLabels = labels.filter((l) => l.label_type !== "Mother");
 		const prefs = loadPrinterPrefs();
 
+		if (options.forceBrowser) {
+			await printViaBrowser(motherLabels, unitLabels, layouts);
+			if (typeof window.frappe?.show_alert === "function") {
+				window.frappe.show_alert({
+					message: __("Dialog cetak browser dibuka untuk {0} label (pilih printer atau Save as PDF).", [labels.length]),
+					indicator: "blue",
+				});
+			}
+			return { browserFallback: true, forcedBrowser: true };
+		}
+
 		try {
 			const qz = await connectQzWithTimeout(prefs.qzTimeout);
 			const defaultPrinter = await qz.printers.getDefault();
-			const unitPrinter = prefs.unitPrinter || defaultPrinter;
-			const motherPrinter = prefs.motherPrinter || unitPrinter;
+			const unitPrinter = options.unitPrinter || prefs.unitPrinter || defaultPrinter;
+			const motherPrinter = options.motherPrinter || prefs.motherPrinter || unitPrinter;
 			const printedDestinations = [];
 
 			if (motherLabels.length) {
@@ -769,18 +787,22 @@
 				await qz.print(qz.configs.create(unitPrinter, { encoding: "UTF-8" }), jobs);
 				printedDestinations.push(`${unitLabels.length} Barcode Item → ${unitPrinter}`);
 			}
-			frappe.show_alert({
-				message: __("Terkirim ke printer QZ: {0}", [escapeHtml(printedDestinations.join(" | "))]),
-				indicator: "green",
-			});
+			if (typeof window.frappe?.show_alert === "function") {
+				window.frappe.show_alert({
+					message: __("Terkirim ke printer QZ: {0}", [escapeHtml(printedDestinations.join(" | "))]),
+					indicator: "green",
+				});
+			}
 			return { qzPrint: true, destinations: printedDestinations };
 		} catch (qzError) {
 			console.warn("Product QR QZ print failed, falling back to browser print:", qzError);
 			await printViaBrowser(motherLabels, unitLabels, layouts);
-			frappe.show_alert({
-				message: __("Dialog cetak browser dibuka untuk {0} label (pilih printer atau Save as PDF).", [labels.length]),
-				indicator: "blue",
-			});
+			if (typeof window.frappe?.show_alert === "function") {
+				window.frappe.show_alert({
+					message: __("Dialog cetak browser dibuka untuk {0} label (pilih printer atau Save as PDF).", [labels.length]),
+					indicator: "blue",
+				});
+			}
 			return { browserFallback: true, qzError: qzError?.message || String(qzError) };
 		}
 	}
@@ -1206,9 +1228,13 @@
 	}
 
 	window.product_qr_printer = {
-		version: "20261215-3",
+		version: "20261217-1",
 		ensureStyles,
 		printLabels,
+		printViaBrowser,
+		inspectQzPrinters,
+		loadPrinterPrefs,
+		savePrinterPrefs,
 		openMotherUnpackDialog,
 		openPrinterSettingsDialog,
 		buildZplJobsForGroup,

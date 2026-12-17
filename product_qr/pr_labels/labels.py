@@ -189,7 +189,7 @@ def _existing_top_level_serials_for_pr_row(pr_name, row_name):
 		limit_page_length=0,
 	)
 	by_name = {doc.name: doc for doc in direct}
-	if frappe.db.table_exists(PR_MAPPING_DOCTYPE):
+	if frappe.db.exists("DocType", PR_MAPPING_DOCTYPE) and frappe.db.table_exists(PR_MAPPING_DOCTYPE):
 		mapped_names = frappe.get_all(
 			PR_MAPPING_DOCTYPE,
 			filters={"purchase_receipt": pr_name, "purchase_receipt_item": row_name},
@@ -249,7 +249,7 @@ def _serialize_label_for_print(doc, item_meta=None):
 
 
 def _link_pr_mapping_if_exists(pr_name, row_name, serial_name):
-	if not pr_name or not row_name or not frappe.db.table_exists(PR_MAPPING_DOCTYPE):
+	if not pr_name or not row_name or not frappe.db.exists("DocType", PR_MAPPING_DOCTYPE) or not frappe.db.table_exists(PR_MAPPING_DOCTYPE):
 		return
 	if frappe.db.exists(PR_MAPPING_DOCTYPE, serial_name):
 		return
@@ -940,6 +940,80 @@ def get_label_layouts():
 	return get_normalized_layouts()
 
 
+@frappe.whitelist(methods=["GET"])
+def get_label_layout_settings():
+	"""Return Product QR Settings layouts, defaults, and write permission for standalone SPAs."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Silakan masuk untuk melihat pengaturan label."), frappe.PermissionError)
+	if not frappe.db.exists("DocType", "Product QR Settings"):
+		return {"available": False, "can_read": False, "can_write": False, "layouts": None, "defaults": None}
+	if not frappe.has_permission("Product QR Settings", "read"):
+		return {"available": True, "can_read": False, "can_write": False, "layouts": None, "defaults": None}
+	from product_qr.product_qr.doctype.product_qr_settings import product_qr_settings as mod
+
+	return {
+		"available": True,
+		"can_read": True,
+		"can_write": bool(frappe.has_permission("Product QR Settings", "write")),
+		"layouts": mod.get_normalized_layouts(),
+		"defaults": {
+			"unit": dict(mod.UNIT_DEFAULTS),
+			"mother": dict(mod.MOTHER_DEFAULTS),
+		},
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_label_layout_settings(layouts):
+	"""Save Product QR Settings layout fields (requires write permission on Product QR Settings)."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Silakan masuk untuk menyimpan pengaturan label."), frappe.PermissionError)
+	if not frappe.db.exists("DocType", "Product QR Settings"):
+		frappe.throw(_("Product QR Settings tidak tersedia di site ini."))
+	if not frappe.has_permission("Product QR Settings", "write"):
+		frappe.throw(_("Hanya Stock Manager atau System Manager yang dapat mengubah layout label."), frappe.PermissionError)
+
+	if isinstance(layouts, str):
+		try:
+			layouts = json.loads(layouts)
+		except (TypeError, ValueError):
+			frappe.throw(_("Data layout label tidak valid."))
+	if not isinstance(layouts, dict):
+		frappe.throw(_("Data layout label tidak valid."))
+
+	from product_qr.product_qr.doctype.product_qr_settings import product_qr_settings as mod
+
+	doc = frappe.get_single("Product QR Settings")
+	for prefix, defaults in (("unit", mod.UNIT_DEFAULTS), ("mother", mod.MOTHER_DEFAULTS)):
+		section = layouts.get(prefix)
+		if not isinstance(section, dict):
+			continue
+		for key, default in defaults.items():
+			if key not in section:
+				continue
+			val = section.get(key)
+			field = f"{prefix}_{key}"
+			if key == "footer":
+				doc.set(field, str(val or "").strip()[:100])
+			elif key == "code_format":
+				s = str(val or "").strip()
+				doc.set(field, s if s in ("Barcode 1D (Code 128)", "QR Code") else default)
+			elif key == "dpi":
+				doc.set(field, str(cint(val) or default))
+			elif key == "columns":
+				doc.set(field, cint(val))
+			else:
+				doc.set(field, flt(val))
+
+	doc.save()
+	return {
+		"available": True,
+		"can_read": True,
+		"can_write": True,
+		"layouts": mod.get_normalized_layouts(),
+	}
+
+
 @frappe.whitelist()
 def get_test_label_payload(kind="Unit"):
 	"""Return synthetic TEST label payload (never allocates any Product QR Serial)."""
@@ -1069,6 +1143,175 @@ def get_item_barcode_label_payload(item_code, barcode, qty=1):
 		"source": "Item Barcode",
 		"item_code": item.name,
 		"barcode": barcode_str,
+		"label_count": len(labels),
+		"layouts": get_normalized_layouts(),
+		"labels": labels,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_pick_list_label_data(pick_list_name):
+	"""Return Pick List rows, batch expiry, and already-issued Unit (Barcode Item) labels."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Silakan masuk untuk mencetak label."), frappe.PermissionError)
+	if not frappe.has_permission("Pick List", "read"):
+		frappe.throw(_("Tidak ada izin membaca Pick List."), frappe.PermissionError)
+	if not frappe.has_permission(SERIAL_DOCTYPE, "read"):
+		frappe.throw(_("Tidak ada izin membaca Product QR Serial."), frappe.PermissionError)
+
+	pick_list_name = str(pick_list_name or "").strip()
+	if not pick_list_name or not frappe.db.exists("Pick List", pick_list_name):
+		frappe.throw(_("Pick List {0} tidak ditemukan.").format(pick_list_name or ""))
+	pl = frappe.get_doc("Pick List", pick_list_name)
+	pl.check_permission("read")
+	if pl.docstatus == 2:
+		frappe.throw(_("Pick List {0} sudah dibatalkan.").format(pl.name))
+
+	locations = list(pl.get("locations") or [])
+	batch_names = sorted({r.batch_no for r in locations if r.batch_no})
+	expiry_by_batch = {}
+	if batch_names:
+		for b in frappe.get_all("Batch", filters={"name": ("in", batch_names)}, fields=["name", "expiry_date"], limit_page_length=0):
+			if b.expiry_date:
+				expiry_by_batch[b.name] = str(b.expiry_date)
+
+	issued = frappe.get_all(
+		SERIAL_DOCTYPE,
+		filters={
+			"reference_doctype": "Pick List",
+			"reference_name": pl.name,
+			"label_type": "Unit",
+		},
+		fields=["name", "reference_row", "item_code", "batch_no", "uom", "qr_payload", "creation"],
+		order_by="creation asc, name asc",
+		limit_page_length=0,
+	)
+	issued_count_by_row = {}
+	for s in issued:
+		if s.reference_row:
+			issued_count_by_row[s.reference_row] = issued_count_by_row.get(s.reference_row, 0) + 1
+
+	rows = []
+	for row in locations:
+		if not row.item_code:
+			continue
+		qty = flt(row.qty)
+		default_count = max(1, int(math.ceil(qty))) if qty > 0 else 1
+		rows.append(
+			{
+				"row_name": row.name,
+				"idx": cint(row.idx),
+				"item_code": row.item_code,
+				"item_name": row.item_name or row.item_code,
+				"warehouse": row.warehouse or "",
+				"uom": row.uom or row.stock_uom or "",
+				"stock_uom": row.stock_uom or row.uom or "",
+				"conversion_factor": flt(row.conversion_factor) or 1.0,
+				"qty": qty,
+				"default_label_count": min(default_count, 500),
+				"batch_no": row.batch_no or "",
+				"expiry_date": expiry_by_batch.get(row.batch_no or "", ""),
+				"issued_count": issued_count_by_row.get(row.name, 0),
+			}
+		)
+
+	return {
+		"pick_list": pl.name,
+		"company": pl.company or "",
+		"purpose": pl.purpose or "",
+		"fulfillment_group": getattr(pl, "custom_fulfillment_group", None) or "",
+		"docstatus": cint(pl.docstatus),
+		"can_create": bool(frappe.has_permission(SERIAL_DOCTYPE, "create")),
+		"layouts": get_normalized_layouts(),
+		"rows": rows,
+		"issued_serial_names": [s.name for s in issued],
+		"issued_count": len(issued),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def issue_pick_list_unit_labels(pick_list_name, plans):
+	"""Issue serialized Unit (Barcode Item) Product QR Serials for selected Pick List rows."""
+	if not frappe.has_permission("Pick List", "read"):
+		frappe.throw(_("Tidak ada izin membaca Pick List."), frappe.PermissionError)
+	if not frappe.has_permission(SERIAL_DOCTYPE, "create"):
+		frappe.throw(_("Tidak ada izin membuat Product QR Serial."), frappe.PermissionError)
+
+	pick_list_name = str(pick_list_name or "").strip()
+	if not pick_list_name or not frappe.db.exists("Pick List", pick_list_name):
+		frappe.throw(_("Pick List {0} tidak ditemukan.").format(pick_list_name or ""))
+	pl = frappe.get_doc("Pick List", pick_list_name)
+	pl.check_permission("read")
+	if pl.docstatus == 2:
+		frappe.throw(_("Pick List {0} sudah dibatalkan.").format(pl.name))
+
+	if isinstance(plans, str):
+		try:
+			plans = json.loads(plans)
+		except (TypeError, ValueError):
+			frappe.throw(_("Format rencana cetak tidak valid."))
+	if not isinstance(plans, list) or not plans:
+		frappe.throw(_("Pilih minimal satu baris item untuk dicetak."))
+
+	row_map = {r.name: r for r in (pl.get("locations") or [])}
+	parsed = []
+	total_count = 0
+	for entry in plans:
+		if not isinstance(entry, dict):
+			continue
+		row_name = str(entry.get("row_name") or "").strip()
+		if row_name not in row_map:
+			frappe.throw(_("Baris Pick List {0} tidak ditemukan.").format(row_name or "-"))
+		count = _parse_positive_int(entry.get("label_count"), _("Jumlah Barcode Item"), maximum=500)
+		total_count += count
+		if total_count > 500:
+			frappe.throw(_("Maksimal 500 label dalam satu kali cetak."))
+		parsed.append((row_map[row_name], count))
+
+	if not parsed:
+		frappe.throw(_("Pilih minimal satu baris item untuk dicetak."))
+
+	batch_names = sorted({r.batch_no for r, _c in parsed if r.batch_no})
+	expiry_by_batch = {}
+	if batch_names:
+		for b in frappe.get_all("Batch", filters={"name": ("in", batch_names)}, fields=["name", "expiry_date"], limit_page_length=0):
+			if b.expiry_date:
+				expiry_by_batch[b.name] = str(b.expiry_date)
+
+	item_meta_cache = {}
+	labels = []
+	for row, count in parsed:
+		if row.item_code not in item_meta_cache:
+			item_meta_cache[row.item_code] = _item_uoms(row.item_code)
+		item_meta = item_meta_cache[row.item_code]
+		uom_str = str(row.uom or item_meta["stock_uom"] or "").strip()
+		resolved_uom = frappe.db.get_value("UOM", uom_str, "name") or item_meta["stock_uom"]
+		cf = flt(row.conversion_factor, 6)
+		if cf <= 0:
+			matched = next((u for u in item_meta["available_uoms"] if u["uom"] == resolved_uom), None)
+			cf = flt(matched["conversion_factor"], 6) if matched else 1.0
+		expiry_iso = expiry_by_batch.get(row.batch_no or "", None)
+
+		for _idx in range(count):
+			doc = frappe.get_doc(
+				{
+					"doctype": SERIAL_DOCTYPE,
+					"item_code": row.item_code,
+					"batch_no": row.batch_no or None,
+					"label_type": "Unit",
+					"uom": resolved_uom,
+					"conversion_factor": cf,
+					"reference_doctype": "Pick List",
+					"reference_name": pl.name,
+					"reference_row": row.name,
+					"expiry_date": expiry_iso,
+				}
+			).insert()
+			labels.append(_serialize_label_for_print(doc, item_meta=item_meta))
+
+	return {
+		"source": "Pick List",
+		"pick_list": pl.name,
 		"label_count": len(labels),
 		"layouts": get_normalized_layouts(),
 		"labels": labels,
